@@ -1,0 +1,3 @@
+# Config (contains local credentials/settings)
+config/*
+!config/config.ini.example
