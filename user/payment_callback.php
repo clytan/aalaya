@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once '../includes/db.php';
+require_once '../includes/rewards.php';
 require_once __DIR__ . '/../api/services/CashfreeService.php';
 
 $invoice_id = $_GET['invoice_id'] ?? 0;
@@ -34,6 +35,8 @@ if ($invoice_id && $order_id) {
                    ->execute([$invoice['amount'], $invoice['user_id']]);
                 $pdo->prepare("INSERT INTO referral_transactions (user_id, referred_user_id, level, points_earned, percentage, transaction_type) VALUES (?, ?, 0, ?, 100, 'subscription_reward')")
                    ->execute([$invoice['user_id'], $invoice['user_id'], $invoice['amount']]);
+                // Points changed — re-derive shares from the combined total.
+                recalcShares($pdo, $invoice['user_id'], 'Registration points credited');
             }
 
             // Audit log

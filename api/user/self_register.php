@@ -39,7 +39,8 @@ try {
     }
 
     // Check duplicates
-    $sql = "SELECT id FROM users WHERE phone = ?";
+    // is_deleted = 0 so a previously deleted account never blocks a re-signup.
+    $sql = "SELECT id FROM users WHERE is_deleted = 0 AND (phone = ?";
     $params = [$phone];
 
     if ($email) {
@@ -54,6 +55,8 @@ try {
         $sql .= " OR pan_number = ?";
         $params[] = $pan_number;
     }
+
+    $sql .= ")";
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);

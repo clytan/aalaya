@@ -20,7 +20,7 @@ try {
             $stmt = $pdo->query("
                 SELECT b.*, u.full_name as user_name, u.phone as user_phone, p.title as property_title, p.location as property_location
                 FROM bids b
-                JOIN users u ON b.user_id = u.id
+                JOIN users u ON b.user_id = u.id AND u.is_deleted = 0
                 JOIN properties p ON b.property_id = p.id
                 ORDER BY b.created_at DESC
             ");

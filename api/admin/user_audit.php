@@ -2,6 +2,7 @@
 header('Content-Type: application/json');
 require_once '../../includes/session.php';
 require_once '../../includes/db.php';
+require_once '../../includes/user_lifecycle.php';
 
 if (!isset($_SESSION['is_logged_in']) || $_SESSION['is_logged_in'] !== true) {
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
@@ -93,23 +94,28 @@ try {
 
         $pdo->beginTransaction();
 
-        // Delete in order to respect foreign keys
-        $pdo->prepare("DELETE FROM referral_transactions WHERE user_id = ? OR referred_user_id = ?")->execute([$id, $id]);
-        $pdo->prepare("DELETE FROM share_transactions WHERE user_id = ?")->execute([$id]);
-        $pdo->prepare("DELETE FROM investments WHERE user_id = ?")->execute([$id]);
-        $pdo->prepare("DELETE FROM invoices WHERE user_id = ?")->execute([$id]);
-        $pdo->prepare("DELETE FROM bids WHERE user_id = ?")->execute([$id]);
-        $pdo->prepare("DELETE FROM enquiries WHERE user_id = ?")->execute([$id]);
-        
-        // Clear referred_by references from other users
-        $pdo->prepare("UPDATE users SET referred_by = NULL WHERE referred_by = ?")->execute([$id]);
-        
-        // Delete the user
-        $pdo->prepare("DELETE FROM users WHERE id = ?")->execute([$id]);
+        // SOFT DELETE ONLY.
+        //
+        // This previously hard-deleted the user AND wiped every related row —
+        // referral_transactions, share_transactions, investments, invoices,
+        // bids, enquiries — then nulled referred_by on their entire downline,
+        // detaching those users from the referral tree.
+        //
+        // Financial history must survive a deletion, so nothing is removed.
+        // The helper also frees the user's email / digilocker_id so they can
+        // register again from scratch.
+        $result = softDeleteUser($pdo, $id);
+
+        if (!$result['deleted']) {
+            throw new Exception("User #$id not found.");
+        }
 
         $pdo->commit();
 
-        echo json_encode(['success' => true, 'message' => "User #$id permanently deleted with all related data."]);
+        echo json_encode([
+            'success' => true,
+            'message' => "User #$id deleted. All transaction history preserved; they may register again."
+        ]);
     } else {
         echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
     }

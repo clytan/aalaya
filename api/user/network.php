@@ -40,12 +40,13 @@ try {
     $transactions = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     // 3. Get user totals
-    $stmt = $pdo->prepare("SELECT total_points, total_shares, investment_shares, total_investment_amount, referral_code FROM users WHERE id = ?");
+    $stmt = $pdo->prepare("SELECT total_points, total_shares, total_investment_amount, referral_code FROM users WHERE id = ?");
     $stmt->execute([$user_id]);
     $user_data = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    // Combined shares = points-based shares + investment shares
-    $combined_shares = intval($user_data['total_shares']) + intval($user_data['investment_shares']);
+    // total_shares is the whole entitlement, derived from the COMBINED total of
+    // Aalaya Points + Investment Value (see includes/rewards.php). The legacy
+    // investment_shares column is retired — adding it here would double-count.
 
     echo json_encode([
         'success' => true,
@@ -54,7 +55,7 @@ try {
             'network'                => $referrals,
             'earnings'               => $transactions,
             'total_points'           => $user_data['total_points'],
-            'total_shares'           => $combined_shares,
+            'total_shares'           => intval($user_data['total_shares']),
             'total_investment_amount'=> $user_data['total_investment_amount'],
             'referral_code'          => $user_data['referral_code'],
         ]

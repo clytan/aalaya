@@ -24,7 +24,7 @@ try {
     }
 
     // Check if user already exists
-    $stmt = $pdo->prepare("SELECT id FROM users WHERE email = ? OR phone = ?");
+    $stmt = $pdo->prepare("SELECT id FROM users WHERE (email = ? OR phone = ?) AND is_deleted = 0");
     $stmt->execute([$email, $phone]);
     if ($stmt->fetch()) {
         throw new Exception("An account with this email or phone already exists.");

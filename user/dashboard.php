@@ -11,7 +11,10 @@ $show_payment_block = !empty($pending_registration_invoice);
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <!-- viewport-fit=cover is required for env(safe-area-inset-*) to resolve on
+         iOS, which the fixed bottom tab bar relies on. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0a0a0b">
     <title>Explore Aalaya | Premium Property & Rewards</title>
     <!-- Icons -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
@@ -19,7 +22,12 @@ $show_payment_block = !empty($pending_registration_invoice);
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Custom Landing CSS -->
     <link rel="stylesheet" href="css/landing.css">
-    <link rel="stylesheet" href="css/landing_home.css">
+    <!-- css/landing_home.css retired: the Home tab is now styled by home.css.
+         All 22 of its selectors are unused; file kept on disk for reference. -->
+    <link rel="stylesheet" href="../assets/css/founder.css">
+    <!-- Loaded after landing.css so they refine the gallery/home styles -->
+    <link rel="stylesheet" href="../assets/css/gallery.css">
+    <link rel="stylesheet" href="../assets/css/home.css">
     <link rel="stylesheet" href="../assets/css/toast.css">
     <!-- Favicon -->
     <link rel="icon" type="image/png" href="../assets/images/logo.png">
@@ -66,22 +74,31 @@ $show_payment_block = !empty($pending_registration_invoice);
     <!-- Slidable Top Tabs -->
     <div class="tabs-outer">
         <div class="tabs-scrollable" id="categoryTabs">
+            <div class="category-tab" data-target="founder">
+                <i class="bi bi-person-badge-fill mobile-icon"></i>
+                <span class="tab-label-full">Founder</span>
+                <span class="tab-label-short">Founder</span>
+            </div>
             <div class="category-tab active" data-target="home">
                 <i class="bi bi-house-fill mobile-icon"></i>
-                <span>Home</span>
+                <span class="tab-label-full">Home</span>
+                <span class="tab-label-short">Home</span>
             </div>
             <div class="category-tab" data-target="advertisements">
                 <i class="bi bi-megaphone mobile-icon"></i>
-                <span>Advertisements</span>
+                <span class="tab-label-full">Advertisements</span>
+                <span class="tab-label-short">Ads</span>
             </div>
             <div class="category-tab" data-target="properties">
                 <i class="bi bi-houses mobile-icon"></i>
-                <span>Properties</span>
+                <span class="tab-label-full">Properties</span>
+                <span class="tab-label-short">Property</span>
             </div>
             <?php if (empty($_SESSION['hide_network_tab'])): ?>
             <div class="category-tab" data-target="my-network">
                 <i class="bi bi-person mobile-icon"></i>
-                <span>Referral</span>
+                <span class="tab-label-full">Referral</span>
+                <span class="tab-label-short">Referral</span>
             </div>
             <?php endif; ?>
         </div>
@@ -173,6 +190,7 @@ $show_payment_block = !empty($pending_registration_invoice);
 
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="../assets/js/founder.js"></script>
     <script src="../assets/js/toast.js"></script>
     <script src="js/landing.js"></script>
 </body>

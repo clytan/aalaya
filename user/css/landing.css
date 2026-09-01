@@ -41,6 +41,8 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  /* dvh tracks the mobile address bar; 100vh above stays as the fallback. */
+  min-height: 100dvh;
 }
 
 /* Premium Header - White Theme (Matches Admin) */
@@ -171,9 +173,11 @@ body {
 
 /* Slidable Tabs Section */
 .tabs-outer {
-  background: #0a0a0b;
-  padding: 12px 0;
-  /* border-bottom: 1px solid rgba(255, 255, 255, 0.05); */
+  background: rgba(10, 10, 11, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  padding: 14px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   position: sticky;
   top: 69px; /* Height of header (68px) + 1px border */
   z-index: 90;
@@ -185,7 +189,7 @@ body {
   overflow-x: auto;
   scrollbar-width: none; /* Firefox */
   padding: 0 24px;
-  gap: 12px;
+  gap: 10px;
   -webkit-overflow-scrolling: touch;
   justify-content: center; /* Center tabs on PC */
 }
@@ -201,28 +205,52 @@ body {
 }
 
 .category-tab {
+  position: relative;
   white-space: nowrap;
   padding: 10px 24px;
   background: #141417;
   border-radius: var(--radius-full);
   font-weight: 700;
   font-size: 0.85rem;
-  color: var(--text-muted);
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.62);
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.25s ease, color 0.25s ease, border-color 0.25s ease,
+    box-shadow 0.25s ease, transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 1px solid rgba(255, 255, 255, 0.07);
 }
 
+/* Hover must stay dark — the old light-grey fill rendered the near-white
+   label invisible. */
 .category-tab:hover {
-  background: #e2e8f0;
-  color: var(--text-dark);
+  background: #1d1d22;
+  color: #ffffff;
+  border-color: rgba(217, 69, 137, 0.35);
+  transform: translateY(-1px);
+}
+
+.category-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
 .category-tab.active {
   background: linear-gradient(135deg, #F969AA 0%, #D94589 50%, #BD2D6B 100%);
   color: white;
   border-color: transparent;
-  box-shadow: 0 10px 20px rgba(217, 69, 137, 0.4);
+  box-shadow: 0 6px 18px rgba(217, 69, 137, 0.32);
+}
+
+.category-tab.active:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(217, 69, 137, 0.42);
+}
+
+/* Short labels are for the mobile bottom bar only. */
+.tab-label-short {
+  display: none;
 }
 
 .category-tab .mobile-icon, .category-tab i {
@@ -686,59 +714,117 @@ body {
     right: 0;
     z-index: 105;
     background: rgba(10, 10, 11, 0.95); /* Deep dark with transparency */
-    backdrop-filter: blur(12px);
-    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
     border-bottom: none;
-    padding: 10px 0 14px 0;
+    /* Clear the iOS home indicator in the installed PWA. */
+    padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px));
     box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.4);
   }
 
+  /* Five equal items that fit without scrolling. `visible` keeps the active
+     indicator bar (which sits above each tab) from being clipped. */
   .tabs-scrollable {
-    justify-content: space-around;
-    padding: 0;
+    justify-content: space-between;
+    padding: 0 4px;
+    gap: 0;
+    overflow: visible;
     background: transparent;
   }
 
   /* Modify existing tab styles for mobile footer */
   .category-tab {
+    flex: 1 1 0;
+    min-width: 0;
     background: transparent;
     border: none;
     border-radius: 12px;
-    padding: 4px 8px;
-    font-size: 0.75rem;
+    padding: 6px 2px;
+    font-size: 0.68rem;
     display: flex;
     flex-direction: column;
     align-items: center;
-    width: 100%;
+    justify-content: flex-start;
+    width: auto;
     color: rgba(255, 255, 255, 0.5); /* Muted light color */
-    gap: 4px;
-    transition: all 0.3s ease;
+    gap: 3px;
+    transform: none;
+    transition: color 0.25s ease;
   }
 
   .category-tab .mobile-icon {
+    display: block;
+    font-size: 1.35rem;
+    line-height: 1;
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  /* Labels are swapped for shorter ones so five items fit a 360px screen. */
+  .tab-label-full {
+    display: none;
+  }
+
+  .tab-label-short {
     display: block;
   }
 
   .category-tab span {
     font-weight: 600;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    letter-spacing: 0;
   }
 
-  .category-tab:hover {
+  .category-tab:hover,
+  .category-tab:focus-visible {
     background: transparent;
     color: var(--brand-primary);
+    transform: none;
+    outline: none;
   }
 
   .category-tab.active {
     background: transparent;
-    color: var(--brand-primary);
+    color: var(--accent);
     box-shadow: none;
     border: none;
+    transform: none;
     filter: drop-shadow(0 0 8px rgba(217, 69, 137, 0.4));
+  }
+
+  .category-tab.active .mobile-icon {
+    transform: translateY(-2px) scale(1.12);
+  }
+
+  /* Small bar above the active item so the current tab reads at a glance. */
+  .category-tab::after {
+    content: "";
+    position: absolute;
+    top: -8px;
+    left: 50%;
+    width: 20px;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    background: linear-gradient(90deg, #F969AA, #BD2D6B);
+    transform: translateX(-50%) scaleX(0);
+    transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .category-tab.active::after {
+    transform: translateX(-50%) scaleX(1);
+  }
+
+  .category-tab:active .mobile-icon {
+    transform: scale(0.9);
   }
 
   /* Adjust content spacing to prevent overlap */
   .landing-footer {
-    padding-bottom: 100px; /* Space for the fixed nav */
+    /* Space for the fixed nav, plus the iOS home indicator. */
+    padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px));
   }
 
   /* Hide scrollbar completely in this view if any */
@@ -1134,3 +1220,20 @@ body {
   opacity: 1;
 }
 
+
+/* Bottom nav on very narrow phones (iPhone SE / 360px Androids): five items
+   still need to fit without the labels colliding. */
+@media (max-width: 380px) {
+  .category-tab {
+    font-size: 0.62rem;
+    padding: 6px 1px;
+  }
+
+  .category-tab .mobile-icon {
+    font-size: 1.25rem;
+  }
+
+  .category-tab::after {
+    width: 16px;
+  }
+}

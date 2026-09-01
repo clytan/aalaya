@@ -2,6 +2,7 @@
 header('Content-Type: application/json');
 require_once '../../includes/session.php';
 require_once '../../includes/db.php';
+require_once '../../includes/rewards.php';
 
 if (!isset($_SESSION['is_logged_in']) || $_SESSION['is_logged_in'] !== true) {
     echo json_encode(['success' => false, 'message' => 'Unauthorized. Admin login required.']);
@@ -63,6 +64,9 @@ try {
             // Log transaction
             $stmt = $pdo->prepare("INSERT INTO referral_transactions (user_id, referred_user_id, level, points_earned, percentage, transaction_type) VALUES (?, ?, 0, ?, 100, 'subscription_reward')");
             $stmt->execute([$user_id, $user_id, $amount]);
+
+            // Points changed — re-derive shares from the combined total.
+            recalcShares($pdo, $user_id, 'Registration points credited');
         }
 
         // 4. Log to audit trail

@@ -6,6 +6,8 @@
 header('Content-Type: application/json');
 require_once '../../includes/session.php';
 require_once '../../includes/db.php';
+require_once '../../includes/rewards.php';
+require_once '../../includes/user_lifecycle.php';
 
 if (!isset($_SESSION['is_logged_in']) || $_SESSION['is_logged_in'] !== true) {
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
@@ -33,6 +35,11 @@ try {
             echo json_encode(['success' => false, 'message' => 'Method not allowed']);
     }
 } catch (Exception $e) {
+    // Never leave a half-applied write (e.g. an invoice reset without the
+    // matching points reversal) behind after a mid-transaction failure.
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
     echo json_encode(['success' => false, 'message' => $e->getMessage()]);
 }
 
@@ -153,6 +160,23 @@ function handlePost($pdo) {
             $stmt = $pdo->prepare("UPDATE users SET total_points = total_points - ? WHERE id = ? AND total_points >= ?");
             $stmt->execute([$amount, $user_id, $amount]);
             $transaction_type = 'manual_debit';
+
+            // The guard above matches 0 rows when the balance is too low. Without
+            // this check the ledger row below would record a debit that never
+            // happened, breaking reconciliation against users.total_points.
+            if ($stmt->rowCount() === 0) {
+                $pdo->rollBack();
+                $current = $pdo->prepare("SELECT total_points FROM users WHERE id = ?");
+                $current->execute([$user_id]);
+                $balance = $current->fetchColumn();
+                echo json_encode([
+                    'success' => false,
+                    'message' => $balance === false
+                        ? 'User not found.'
+                        : "Insufficient points. User has " . number_format((float)$balance, 2) . ", cannot debit " . number_format($amount, 2) . "."
+                ]);
+                exit;
+            }
         }
 
         // Log transaction
@@ -161,6 +185,10 @@ function handlePost($pdo) {
             VALUES (?, ?, -1, ?, 100, ?)
         ");
         $stmt->execute([$user_id, $user_id, $amount, $transaction_type]);
+
+        // Points changed — re-derive shares from the combined total.
+        // Shares ratchet up only, so a debit never revokes an allocated share.
+        recalcShares($pdo, $user_id, "Manual points $transaction_type");
 
         $pdo->commit();
 
@@ -189,21 +217,61 @@ function handlePost($pdo) {
         $was_paid = false;
 
         // Check if user has ANY existing registration invoice (including paid)
-        $stmt = $pdo->prepare("SELECT id, status, payment_method FROM invoices WHERE user_id = ? AND description IN ('Registration Fee', 'Subscription Fee') ORDER BY id DESC LIMIT 1");
+        $stmt = $pdo->prepare("SELECT id, status, payment_method, payment_id, manual_utr_id, manual_payment_screenshot, amount FROM invoices WHERE user_id = ? AND description IN ('Registration Fee', 'Subscription Fee') ORDER BY id DESC LIMIT 1");
         $stmt->execute([$user_id]);
         $existingInvoice = $stmt->fetch();
 
+        $adminName = $_SESSION['admin_full_name'] ?? $_SESSION['admin_username'] ?? 'admin';
+
+        $pdo->beginTransaction();
+
         if ($existingInvoice) {
             $was_paid = ($existingInvoice['status'] === 'paid');
-            // Reset existing invoice to pending — clear old payment data
-            $stmt = $pdo->prepare("UPDATE invoices SET status = 'pending', payment_id = NULL, payment_method = 'cashfree', admin_comment = NULL, screenshot_path = NULL, utr_number = NULL, amount = ?, updated_at = NOW() WHERE id = ?");
+
+            // Reset existing invoice to pending — clear old payment data.
+            // Column names must match the schema: manual_utr_id /
+            // manual_payment_screenshot (NOT utr_number / screenshot_path).
+            $stmt = $pdo->prepare("UPDATE invoices SET status = 'pending', payment_id = NULL, payment_method = 'cashfree', admin_comment = NULL, manual_payment_screenshot = NULL, manual_utr_id = NULL, amount = ?, updated_at = NOW() WHERE id = ?");
             $stmt->execute([$reg_fee, $existingInvoice['id']]);
             $invoice_id = $existingInvoice['id'];
 
-            // If was previously paid (manual approval), also reset user points that were awarded
+            // Preserve the evidence being cleared above, so a revoked payment
+            // stays traceable after payment_id / UTR / screenshot are wiped.
+            $pdo->prepare("
+                INSERT INTO invoice_audit_log
+                (invoice_id, user_id, admin_user, action, old_status, new_status, reason, payment_id, payment_method, manual_utr_id, amount, extra_data)
+                VALUES (?, ?, ?, 'rejected', ?, 'pending', ?, ?, ?, ?, ?, ?)
+            ")->execute([
+                $invoice_id,
+                $user_id,
+                $adminName,
+                $existingInvoice['status'],
+                $was_paid
+                    ? 'Paid status revoked by admin — user sent back to payment gateway'
+                    : 'Invoice reset by admin — user sent to payment gateway',
+                $existingInvoice['payment_id'],
+                $existingInvoice['payment_method'],
+                $existingInvoice['manual_utr_id'],
+                $existingInvoice['amount'],
+                json_encode([
+                    'original_screenshot' => $existingInvoice['manual_payment_screenshot'],
+                    'revoked_at'          => date('Y-m-d H:i:s'),
+                    'points_reversed'     => $was_paid ? $reg_fee : 0,
+                ])
+            ]);
+
+            // If it was previously paid, reverse the registration points that
+            // were credited on approval. Logged to referral_transactions so
+            // users.total_points stays reconcilable against the ledger.
             if ($was_paid) {
-                // Deduct the registration fee points that were credited
-                $pdo->prepare("UPDATE users SET total_points = GREATEST(total_points - ?, 0) WHERE id = ?")->execute([$reg_fee, $user_id]);
+                $pdo->prepare("UPDATE users SET total_points = GREATEST(total_points - ?, 0) WHERE id = ?")
+                    ->execute([$reg_fee, $user_id]);
+
+                $pdo->prepare("
+                    INSERT INTO referral_transactions
+                    (user_id, referred_user_id, level, points_earned, percentage, transaction_type)
+                    VALUES (?, ?, 0, ?, 100, 'subscription_reversal')
+                ")->execute([$user_id, $user_id, -$reg_fee]);
             }
         } else {
             // Create new pending invoice
@@ -211,6 +279,8 @@ function handlePost($pdo) {
             $stmt->execute([$user_id, $reg_fee]);
             $invoice_id = $pdo->lastInsertId();
         }
+
+        $pdo->commit();
 
         $extra = $was_paid ? ' (Previous manual approval has been revoked.)' : '';
 
@@ -269,8 +339,9 @@ function handleDelete($pdo) {
     }
 
     // Soft delete — preserve all data, just mark user as deleted and ban to prevent login
-    $pdo->prepare("UPDATE users SET is_deleted = 1, is_banned = 1 WHERE id = ?")
-        ->execute([$user_id]);
+    // Soft delete: preserves all financial history and frees the user's
+    // email / digilocker_id so they can register again.
+    softDeleteUser($pdo, $user_id);
 
     echo json_encode(['success' => true, 'message' => 'User deleted. All data has been preserved.']);
 }

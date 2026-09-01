@@ -3,6 +3,7 @@ header('Content-Type: application/json');
 session_start();
 
 require_once '../../includes/db.php';
+require_once '../../includes/rewards.php';
 
 if (!isset($_SESSION['is_logged_in']) || $_SESSION['is_logged_in'] !== true) {
     echo json_encode(['success' => false, 'message' => 'Unauthorized. Please login first.']);
@@ -42,7 +43,8 @@ try {
     }
 
     // Check duplicates
-    $sql = "SELECT id FROM users WHERE phone = ?";
+    // is_deleted = 0 so a previously deleted account never blocks a re-signup.
+    $sql = "SELECT id FROM users WHERE is_deleted = 0 AND (phone = ?";
     $params = [$phone];
 
     if ($email) {
@@ -57,6 +59,8 @@ try {
         $sql .= " OR pan_number = ?";
         $params[] = $pan_number;
     }
+
+    $sql .= ")";
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
@@ -104,6 +108,8 @@ try {
     /* REMOVED AUTO-ACTIVATION logic - Admin must verify payment now
     // Update User Points
     $pdo->prepare("UPDATE users SET total_points = total_points + ? WHERE id = ?")->execute([$reg_fee, $user_id]);
+    // Points changed — re-derive shares from the combined total.
+    recalcShares($pdo, $user_id, 'Registration points credited');
 
     // Log the transaction
     $logSql = "INSERT INTO referral_transactions (user_id, referred_user_id, level, points_earned, percentage, transaction_type) 

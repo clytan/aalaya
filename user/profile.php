@@ -28,10 +28,25 @@ $netStmt = $pdo->prepare("SELECT COUNT(*) FROM referral_transactions WHERE user_
 $netStmt->execute([$user_id]);
 $network_count = $netStmt->fetchColumn();
 
-// Total Investment & Points (from user table directly for speed)
+// Total Investment & Points (from user table directly for speed).
+// Both are lifetime cumulative totals — neither is reduced when shares are
+// allocated. Shares are derived from their COMBINED total; see includes/rewards.php.
 $total_investment = $user['total_investment_amount'] ?? 0;
 $total_points = $user['total_points'] ?? 0;
 $total_shares = $user['total_shares'] ?? 0;
+
+// Share credit history — every allocation, separate from the invoice table.
+$shareStmt = $pdo->prepare("SELECT shares_added, reason, created_at FROM share_transactions WHERE user_id = ? ORDER BY created_at DESC, id DESC");
+$shareStmt->execute([$user_id]);
+$share_credits = $shareStmt->fetchAll(PDO::FETCH_ASSOC);
+
+// Progress toward the next share, from the combined total.
+require_once '../includes/rewards.php';
+$share_threshold = getRewardConfig($pdo, 'share_threshold', 111111);
+$combined_total  = floatval($total_points) + floatval($total_investment);
+$toward_next     = $share_threshold > 0 ? fmod($combined_total, $share_threshold) : 0;
+$next_pct        = $share_threshold > 0 ? min(100, ($toward_next / $share_threshold) * 100) : 0;
+$remaining_next  = max(0, $share_threshold - $toward_next);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -312,7 +327,7 @@ $total_shares = $user['total_shares'] ?? 0;
                                 </span>
                             </div>
                             <h3 class="fw-bold text-white h5 mb-1">Earned Shares</h3>
-                            <p class="text-white-50 small mb-0">Converted from reward points.</p>
+                            <p class="text-white-50 small mb-0">From points + investment combined.</p>
                         </div>
                     </div>
                     <div class="col-md-4 text-center">
@@ -323,7 +338,7 @@ $total_shares = $user['total_shares'] ?? 0;
                                 </span>
                             </div>
                             <h3 class="fw-bold text-white h5 mb-1">AALAYA POINTS</h3>
-                            <p class="text-white-50 small mb-0">Current points balance.</p>
+                            <p class="text-white-50 small mb-0">Total earned — never deducted.</p>
                         </div>
                     </div>
                     <div class="col-md-4 text-center">
@@ -331,6 +346,70 @@ $total_shares = $user['total_shares'] ?? 0;
                             <h2 class="display-6 fw-bold mb-0 lotus-gradient-text" style="font-size: 1.8rem;">₹<?php echo number_format($total_investment); ?></h2>
                             <p class="text-white opacity-50 fw-bold mt-2 mb-0 small">Total Investment Volume</p>
                         </div>
+                    </div>
+                </div>
+
+                <!-- Share Credit History -->
+                <div class="card mt-5 border-0 shadow-lg rounded-4 overflow-hidden" style="background: #141417;">
+                    <div class="card-header p-4 border-bottom border-white border-opacity-10 d-flex justify-content-between align-items-center flex-wrap gap-2" style="background: rgba(255,255,255,0.02);">
+                        <h4 class="mb-0 fw-bold text-white">Share Credit History</h4>
+                        <span class="badge rounded-pill px-3 py-2" style="background: rgba(217,69,137,0.15); color: #F969AA; font-weight: 700; font-size: 0.72rem;">
+                            <i class="bi bi-gem me-1"></i><?php echo number_format($total_shares); ?> total
+                        </span>
+                    </div>
+
+                    <!-- Progress toward the next share -->
+                    <div class="p-4 border-bottom border-white border-opacity-10">
+                        <div class="d-flex justify-content-between align-items-baseline mb-2 flex-wrap gap-2">
+                            <span class="text-white-50" style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700;">Progress to next share</span>
+                            <span class="text-white" style="font-size: 0.82rem; font-weight: 700;">
+                                <?php echo number_format($toward_next, 0); ?> / <?php echo number_format($share_threshold, 0); ?>
+                            </span>
+                        </div>
+                        <div style="height: 8px; background: rgba(255,255,255,0.06); border-radius: 100px; overflow: hidden;">
+                            <div style="height: 100%; width: <?php echo round($next_pct, 2); ?>%; border-radius: 100px; background: linear-gradient(90deg, #F969AA, #BD2D6B); transition: width .6s cubic-bezier(.16,1,.3,1);"></div>
+                        </div>
+                        <p class="text-white-50 mb-0 mt-2" style="font-size: 0.76rem;">
+                            <?php echo number_format($remaining_next, 0); ?> more needed &mdash; Aalaya Points and Investment Value count together.
+                        </p>
+                    </div>
+
+                    <div class="p-4">
+                        <?php if (!empty($share_credits)): ?>
+                            <div class="table-responsive">
+                                <table class="table table-dark table-borderless align-middle mb-0">
+                                    <thead>
+                                        <tr class="text-white-50" style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em;">
+                                            <th>Date</th>
+                                            <th>Shares</th>
+                                            <th>Reason</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($share_credits as $sc): ?>
+                                            <tr style="border-top: 1px solid rgba(255,255,255,0.05);">
+                                                <td class="text-white-50" style="white-space: nowrap;">
+                                                    <?php echo date('d M Y', strtotime($sc['created_at'])); ?>
+                                                </td>
+                                                <td>
+                                                    <span class="fw-bold" style="color: #4ade80;">
+                                                        +<?php echo number_format($sc['shares_added']); ?>
+                                                    </span>
+                                                </td>
+                                                <td class="text-white-50" style="font-size: 0.85rem;">
+                                                    <?php echo htmlspecialchars($sc['reason']); ?>
+                                                </td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <?php else: ?>
+                            <div class="text-center py-4">
+                                <i class="bi bi-gem d-block mb-2" style="font-size: 2rem; color: rgba(249,105,170,0.35);"></i>
+                                <p class="text-white-50 mb-0" style="font-size: 0.88rem;">No shares allocated yet.</p>
+                            </div>
+                        <?php endif; ?>
                     </div>
                 </div>
 

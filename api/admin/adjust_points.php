@@ -3,6 +3,7 @@ header('Content-Type: application/json');
 session_start();
 
 require_once '../../includes/db.php';
+require_once '../../includes/rewards.php';
 
 // Authentication Check
 if (!isset($_SESSION['is_logged_in']) || $_SESSION['is_logged_in'] !== true) {
@@ -40,6 +41,10 @@ try {
     // 2. Log Transaction
     $stmtLog = $pdo->prepare("INSERT INTO referral_transactions (user_id, referred_user_id, level, points_earned, percentage, transaction_type) VALUES (?, ?, 0, ?, 100, ?)");
     $stmtLog->execute([$user_id, $user_id, $amount, "manual_$type"]);
+
+    // Points changed — re-derive shares from the combined total.
+    // Shares ratchet up only, so a debit never revokes an allocated share.
+    recalcShares($pdo, $user_id, "Manual points $type");
 
     $pdo->commit();
 

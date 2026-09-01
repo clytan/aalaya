@@ -14,7 +14,7 @@ $pdo = getDB();
 try {
     $sql = "SELECT s.*, u.full_name, u.phone 
             FROM share_transactions s 
-            JOIN users u ON s.user_id = u.id 
+            JOIN users u ON s.user_id = u.id AND u.is_deleted = 0 
             ORDER BY s.created_at DESC";
             
     $stmt = $pdo->query($sql);

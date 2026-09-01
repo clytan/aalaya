@@ -17,33 +17,33 @@ try {
     if ($filter === 'all') {
         $sql = "SELECT i.*, u.full_name, u.phone, u.email 
                 FROM invoices i 
-                JOIN users u ON i.user_id = u.id 
+                JOIN users u ON i.user_id = u.id AND u.is_deleted = 0 
                 ORDER BY i.updated_at DESC";
     } elseif ($filter === 'pending') {
         // Show invoices that were rejected (pending with admin_comment) or never submitted
         $sql = "SELECT i.*, u.full_name, u.phone, u.email 
                 FROM invoices i 
-                JOIN users u ON i.user_id = u.id 
+                JOIN users u ON i.user_id = u.id AND u.is_deleted = 0 
                 WHERE i.status = 'pending' 
                 ORDER BY i.updated_at DESC";
     } elseif ($filter === 'paid') {
         $sql = "SELECT i.*, u.full_name, u.phone, u.email 
                 FROM invoices i 
-                JOIN users u ON i.user_id = u.id 
+                JOIN users u ON i.user_id = u.id AND u.is_deleted = 0 
                 WHERE i.status = 'paid' 
                 ORDER BY i.updated_at DESC";
     } elseif ($filter === 'cashfree_pending') {
         // Invoices with a Cashfree payment_id but still pending — candidates for reconciliation
         $sql = "SELECT i.*, u.full_name, u.phone, u.email 
                 FROM invoices i 
-                JOIN users u ON i.user_id = u.id 
+                JOIN users u ON i.user_id = u.id AND u.is_deleted = 0 
                 WHERE i.status = 'pending' AND i.payment_method = 'cashfree' AND i.payment_id IS NOT NULL
                 ORDER BY i.updated_at DESC";
     } else {
         // Default: pending_verification
         $sql = "SELECT i.*, u.full_name, u.phone, u.email
                 FROM invoices i
-                JOIN users u ON i.user_id = u.id
+                JOIN users u ON i.user_id = u.id AND u.is_deleted = 0
                 WHERE i.status = 'pending_verification'
                 ORDER BY i.updated_at DESC";
     }

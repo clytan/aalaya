@@ -95,18 +95,67 @@ document.addEventListener("DOMContentLoaded", function () {
 
 let currentGalleryItems = [];
 
+/** Content-shaped placeholders, so loading reads as the layout filling in. */
+function skeletonFor(category) {
+  if (category === "home") {
+    const tile =
+      '<div class="gl-skeleton" style="border-radius:18px"><div class="gl-sk-body"><div class="gl-sk-line w-45"></div><div class="gl-sk-line tall w-70"></div></div></div>';
+    return `<div class="col-12">
+        <div class="gl-skeleton" style="border-radius:22px"><div class="gl-sk-media" style="aspect-ratio:16/10"></div></div>
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px">
+          ${tile}${tile}${tile}${tile}
+        </div>
+      </div>`;
+  }
+
+  if (category === "properties" || category === "advertisements") {
+    const wide = category === "advertisements";
+    const col = wide ? "col-12 mb-4" : "col-md-6 col-lg-4 mb-4";
+    const count = wide ? 2 : 3;
+    return Array.from(
+      { length: count },
+      () => `<div class="${col}">
+          <div class="gl-skeleton">
+            <div class="gl-sk-media"></div>
+            <div class="gl-sk-body">
+              <div class="gl-sk-line w-70"></div>
+              <div class="gl-sk-line w-45"></div>
+              <div class="gl-sk-line tall w-90"></div>
+            </div>
+          </div>
+        </div>`,
+    ).join("");
+  }
+  return '<div class="col-12 text-center py-5"><div class="spinner-border text-primary pulse"></div></div>';
+}
+
+/** Fetches one endpoint and returns its `data`, or null on any failure. */
+async function fetchJson(url) {
+  try {
+    const r = await fetch(url);
+    const j = await r.json();
+    return j && j.success ? j.data : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 async function fetchContent(category) {
   const content = document.getElementById("landingContent");
   content.classList.remove("fade-in");
-  content.innerHTML =
-    '<div class="col-12 text-center py-5"><div class="spinner-border text-primary pulse"></div></div>';
+  content.innerHTML = skeletonFor(category);
 
   try {
-    if (category === "home") {
-      // Fetch advertisements for hero video banner
-      const response = await fetch("../api/admin/advertisements.php");
-      const result = await response.json();
-      renderHome(result.success ? result.data : []);
+    if (category === "founder") {
+      // Static profile fragment — shared with the standalone portfolio.php page.
+      const response = await fetch("partials/founder.php");
+      content.innerHTML = await response.text();
+      // Defined in assets/js/founder.js; shared with the standalone page.
+      if (window.initFounderProfile) window.initFounderProfile(content);
+    } else if (category === "home") {
+      // Advertisements supply the hero banner media.
+      const ads = await fetchJson("../api/admin/advertisements.php");
+      renderHome(ads || []);
     } else if (category === "my-network") {
       const response = await fetch("../api/user/network.php");
       const result = await response.json();
@@ -144,162 +193,189 @@ function renderHome(ads) {
   const userElement = document.querySelector(".dropdown-header strong");
   const userName = userElement ? userElement.innerText.trim() : "Member";
 
-  // Find the first video from advertisements for hero banner
+  // --- Hero media: first video, else first image, else branded gradient ---
   let heroVideo = null;
   let heroImage = null;
   for (const ad of ads) {
-    if (ad.media && ad.media.length > 0) {
+    if (ad.media && ad.media.length) {
       for (const m of ad.media) {
-        if (m.file_type === "video" && !heroVideo) {
-          heroVideo = "../" + m.file_path;
-        }
-        if (m.file_type === "image" && !heroImage) {
-          heroImage = "../" + m.file_path;
-        }
+        if (m.file_type === "video" && !heroVideo) heroVideo = "../" + m.file_path;
+        if (m.file_type === "image" && !heroImage) heroImage = "../" + m.file_path;
       }
     }
-    if (!heroImage && ad.image_path) {
-      heroImage = "../" + ad.image_path;
-    }
+    if (!heroImage && ad.image_path) heroImage = "../" + ad.image_path;
     if (heroVideo) break;
   }
 
-  const heroBanner = heroVideo
-    ? `<div style="position:relative;width:100%;height:100%;"><video src="${heroVideo}" class="home-hero-bg-video" autoplay muted loop playsinline></video><video src="${heroVideo}" class="home-hero-fg-video" autoplay muted loop playsinline></video></div>`
+  const heroMedia = heroVideo
+    ? `<video src="${heroVideo}" autoplay muted loop playsinline preload="metadata" data-gl-video></video>`
     : heroImage
-      ? `<img src="${heroImage}" alt="Aalaya" style="width:100%;height:100%;object-fit:cover;">`
-      : `<div style="width:100%;height:100%;background:linear-gradient(135deg,#1a1a2e,#16213e);display:flex;align-items:center;justify-content:center;"><h1 class="lotus-gradient-text" style="font-size:3rem;font-weight:900;">AALAYA</h1></div>`;
+      ? `<img src="${heroImage}" alt="" loading="eager">`
+      : "";
 
-    content.innerHTML = `
-        <!-- Hero Video Banner -->
-        <div class="col-12 home-section">
-            <div class="home-hero-banner">
-                ${heroBanner}
-                <div class="home-hero-overlay">
-                    <h1 class="home-hero-title animate-slide-up">Welcome, ${userName}</h1>
-                    <p class="home-hero-subtitle animate-slide-up delay-1">Your gateway to premium property acquisitions</p>
-                </div>
+  const valueCard = (icon, title, text) => `
+      <div class="hm-value hm-rv">
+        <div class="hm-value-icon"><i class="bi ${icon}"></i></div>
+        <h4>${title}</h4>
+        <p>${text}</p>
+      </div>`;
+
+  const step = (n, title, text, glyph) => `
+      <div class="hm-step hm-rv">
+        <div class="hm-step-n">${n}</div>
+        <h3>${title}</h3>
+        <p>${text}</p>
+        <i class="bi ${glyph} hm-step-glyph"></i>
+      </div>`;
+
+  content.innerHTML = `
+    <div class="col-12">
+      <div class="hm">
+
+        <!-- ===================== HERO ===================== -->
+        <header class="hm-hero">
+          <div class="hm-hero-media">${heroMedia}</div>
+          <div class="hm-aurora" aria-hidden="true">
+            <span class="hm-blob hm-blob-1"></span>
+            <span class="hm-blob hm-blob-2"></span>
+          </div>
+
+          <div class="hm-hero-body">
+            <p class="hm-eyebrow"><span class="hm-dot" aria-hidden="true"></span> Welcome</p>
+            <h1 class="hm-title" data-hm-split>${userName}</h1>
+            <p class="hm-lede">Your gateway to premium property acquisitions</p>
+            <div class="hm-actions">
+              <button class="hm-btn hm-btn-primary" onclick="document.querySelector('[data-target=properties]').click()">
+                <i class="bi bi-houses"></i> Browse Properties
+              </button>
+              <button class="hm-btn hm-btn-ghost" onclick="document.querySelector('[data-target=advertisements]').click()">
+                <i class="bi bi-megaphone"></i> View Campaigns
+              </button>
             </div>
-        </div>
+          </div>
+          <i class="bi bi-chevron-down hm-cue" aria-hidden="true"></i>
+        </header>
 
-        <!-- Quick Stats -->
-        <div class="col-12 home-section">
-            <div class="row g-3 mt-2">
-                <div class="col-6 col-md-3">
-                    <div class="home-stat-card animate-fade-up delay-1">
-                        <i class="bi bi-shield-check" style="font-size:1.8rem;color:var(--accent);"></i>
-                        <h4>Verified</h4>
-                        <p>All listings legally verified</p>
-                    </div>
-                </div>
-                <div class="col-6 col-md-3">
-                    <div class="home-stat-card animate-fade-up delay-2">
-                        <i class="bi bi-graph-up-arrow" style="font-size:1.8rem;color:var(--accent);"></i>
-                        <h4>Growth</h4>
-                        <p>High value assets</p>
-                    </div>
-                </div>
-                <div class="col-6 col-md-3">
-                    <div class="home-stat-card animate-fade-up delay-3">
-                        <i class="bi bi-lock-fill" style="font-size:1.8rem;color:var(--accent);"></i>
-                        <h4>Secure</h4>
-                        <p>Transparent transactions</p>
-                    </div>
-                </div>
-                <div class="col-6 col-md-3">
-                    <div class="home-stat-card animate-fade-up delay-4">
-                        <i class="bi bi-people-fill" style="font-size:1.8rem;color:var(--accent);"></i>
-                        <h4>Network</h4>
-                        <p>Exclusive member community</p>
-                    </div>
-                </div>
+        <!-- ==================== QUICK STATS ================= -->
+        <section class="hm-values" aria-label="Why Aalaya">
+          ${valueCard("bi-shield-check", "Verified", "All listings legally verified")}
+          ${valueCard("bi-graph-up-arrow", "Growth", "High value assets")}
+          ${valueCard("bi-lock-fill", "Secure", "Transparent transactions")}
+          ${valueCard("bi-people-fill", "Network", "Exclusive member community")}
+        </section>
+
+        <!-- ====================== ABOUT ===================== -->
+        <section class="hm-about hm-rv">
+          <div class="hm-about-grid">
+            <div>
+              <span class="hm-sec-label">About Aalaya</span>
+              <h2 class="hm-sec-title">Redefining Property Ownership</h2>
+              <p class="hm-about-text">
+                Aalaya is a next-generation property acquisition platform connecting
+                verified buyers and sellers. We bring transparency, security, and
+                premium opportunities to real estate ownership.
+              </p>
+              <ul class="hm-features">
+                <li><i class="bi bi-check-circle-fill"></i> Legally verified property listings</li>
+                <li><i class="bi bi-check-circle-fill"></i> Expert evaluation reports</li>
+                <li><i class="bi bi-check-circle-fill"></i> Competitive bidding system</li>
+                <li><i class="bi bi-check-circle-fill"></i> End-to-end transaction support</li>
+              </ul>
             </div>
-        </div>
-
-        <!-- About Section -->
-        <div class="col-12 home-section">
-            <div class="home-about-card animate-fade-up delay-2">
-                <div class="row align-items-center">
-                    <div class="col-md-6">
-                        <span class="home-section-label">About Aalaya</span>
-                        <h2 class="home-section-title">Redefining Property Ownership</h2>
-                        <p class="home-section-text">
-                            Aalaya is a next-generation property acquisition platform connecting verified buyers and sellers. 
-                            We bring transparency, security, and premium opportunities to real estate ownership.
-                        </p>
-                        <ul class="home-feature-list">
-                            <li><i class="bi bi-check-circle-fill"></i> Legally verified property listings</li>
-                            <li><i class="bi bi-check-circle-fill"></i> Expert evaluation reports</li>
-                            <li><i class="bi bi-check-circle-fill"></i> Competitive bidding system</li>
-                            <li><i class="bi bi-check-circle-fill"></i> End-to-end transaction support</li>
-                        </ul>
-                    </div>
-                    <div class="col-md-6 mt-4 mt-md-0 text-center">
-                        <div class="home-about-visual">
-                            <i class="bi bi-buildings" style="font-size:6rem;opacity:0.15;"></i>
-                            <div class="home-about-glow"></div>
-                        </div>
-                    </div>
-                </div>
+            <div class="hm-about-visual" aria-hidden="true">
+              <span class="hm-ripple"></span>
+              <span class="hm-ripple"></span>
+              <span class="hm-ripple"></span>
+              <i class="bi bi-buildings"></i>
             </div>
-        </div>
+          </div>
+        </section>
 
-        <!-- How It Works -->
-        <div class="col-12 home-section">
-            <span class="home-section-label text-center d-block">How It Works</span>
-            <h2 class="home-section-title text-center mb-4">Own in 3 Simple Steps</h2>
-            <div class="row g-4">
-                <div class="col-md-4">
-                    <div class="home-step-card animate-fade-up delay-1">
-                        <div class="home-step-number">01</div>
-                        <h3>Discover</h3>
-                        <p>Browse verified premium properties and exclusive acquisition opportunities curated by our experts.</p>
-                        <i class="bi bi-search home-step-icon"></i>
-                    </div>
-                </div>
-                <div class="col-md-4">
-                    <div class="home-step-card animate-fade-up delay-2">
-                        <div class="home-step-number">02</div>
-                        <h3>Evaluate</h3>
-                        <p>Access legal opinions, evaluation reports, and complete documentation for informed decisions.</p>
-                        <i class="bi bi-file-earmark-check home-step-icon"></i>
-                    </div>
-                </div>
-                <div class="col-md-4">
-                    <div class="home-step-card animate-fade-up delay-3">
-                        <div class="home-step-number">03</div>
-                        <h3>Acquire</h3>
-                        <p>Place competitive bids and secure your asset with our transparent transaction system.</p>
-                        <i class="bi bi-cash-stack home-step-icon"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <!-- ===================== STEPS ===================== -->
+        <section class="hm-sec">
+          <span class="hm-sec-label hm-rv">How It Works</span>
+          <h2 class="hm-sec-title hm-rv">Own in 3 Simple Steps</h2>
+          <div class="hm-steps">
+            ${step("01", "Discover", "Browse verified premium properties and exclusive acquisition opportunities curated by our experts.", "bi-search")}
+            ${step("02", "Evaluate", "Access legal opinions, evaluation reports, and complete documentation for informed decisions.", "bi-file-earmark-check")}
+            ${step("03", "Acquire", "Place competitive bids and secure your asset with our transparent transaction system.", "bi-cash-stack")}
+          </div>
+        </section>
 
-        <!-- CTA Section -->
-        <div class="col-12 home-section">
-            <div class="home-cta-card animate-fade-up delay-2">
-                <h2>Ready to Own?</h2>
-                <p>Explore premium property listings and exclusive campaigns available now.</p>
-                <div class="d-flex gap-3 justify-content-center flex-wrap">
-                    <button class="btn-primary px-5 py-3" onclick="document.querySelector('[data-target=properties]').click()">
-                        <i class="bi bi-houses me-2"></i> Browse Properties
-                    </button>
-                    <button class="btn-outline-brand px-5 py-3" style="background:transparent; color:white; border-color:rgba(255,255,255,0.3);" onclick="document.querySelector('[data-target=advertisements]').click()">
-                        <i class="bi bi-megaphone me-2"></i> View Campaigns
-                    </button>
-                </div>
-            </div>
-        </div>
-    `;
+        <!-- ====================== CTA ====================== -->
+        <section class="hm-cta hm-rv">
+          <h2>Ready to Own?</h2>
+          <p>Explore premium property listings and exclusive campaigns available now.</p>
+          <div class="hm-actions">
+            <button class="hm-btn hm-btn-primary" onclick="document.querySelector('[data-target=properties]').click()">
+              <i class="bi bi-houses"></i> Browse Properties
+            </button>
+            <button class="hm-btn hm-btn-ghost" onclick="document.querySelector('[data-target=advertisements]').click()">
+              <i class="bi bi-megaphone"></i> View Campaigns
+            </button>
+          </div>
+        </section>
 
-  // Trigger staggered animations
-  requestAnimationFrame(() => {
-    content
-      .querySelectorAll(".animate-slide-up, .animate-fade-up")
-      .forEach((el, index) => {
-        el.style.animationPlayState = "running";
+      </div>
+    </div>`;
+
+  initHome(content);
+  autoplayVideosInView(content);
+}
+
+/** Splits the welcome name into characters and reveals blocks on scroll. */
+function initHome(root) {
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // --- Name split (each span carries its own gradient; see home.css) ---
+  const title = root.querySelector("[data-hm-split]");
+  if (title && !title.dataset.done) {
+    title.dataset.done = "1";
+    const text = title.textContent.trim();
+    title.setAttribute("aria-label", text);
+    title.textContent = "";
+    let i = 0;
+    for (const ch of text) {
+      const s = document.createElement("span");
+      s.setAttribute("aria-hidden", "true");
+      if (ch === " ") {
+        s.className = "hm-sp";
+      } else {
+        s.className = "hm-ch";
+        s.style.setProperty("--ci", i++);
+        s.textContent = ch;
+      }
+      title.appendChild(s);
+    }
+  }
+
+  // --- Reveal blocks as they enter the viewport ---
+  const reveals = [...root.querySelectorAll(".hm-rv")];
+  if (!reveals.length) return;
+
+  if (reduce || !("IntersectionObserver" in window)) {
+    reveals.forEach((el) => el.classList.add("is-in"));
+    return;
+  }
+
+  const io = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((e) => {
+        if (!e.isIntersecting) return;
+        e.target.classList.add("is-in");
+        io.unobserve(e.target);
       });
+    },
+    { threshold: 0.12, rootMargin: "0px 0px -6% 0px" },
+  );
+
+  reveals.forEach((el) => {
+    // Anything already on screen reveals immediately.
+    if (el.getBoundingClientRect().top < window.innerHeight * 0.92) {
+      el.classList.add("is-in");
+    } else {
+      io.observe(el);
+    }
   });
 }
 
@@ -555,14 +631,27 @@ function renderGallery(items, category) {
   }
 
   if (!items || items.length === 0) {
+    const isProp = category === "properties";
     content.innerHTML =
       heroHTML +
-      '<div class="col-12 text-center py-5"><p class="text-muted">No featured listings found. Check back later!</p></div>';
+      `<div class="col-12"><div class="gl-empty">
+          <div class="gl-empty-icon"><i class="bi ${isProp ? "bi-houses" : "bi-megaphone"}"></i></div>
+          <h4>${isProp ? "No listings yet" : "No campaigns yet"}</h4>
+          <p>${isProp ? "New properties are added regularly — check back soon." : "New campaigns are added regularly — check back soon."}</p>
+       </div></div>`;
     return;
   }
 
+  const headHTML = `
+      <div class="col-12">
+        <div class="gl-section-head">
+          <h2>${category === "properties" ? "Featured Properties" : "Latest Campaigns"}</h2>
+          <span class="gl-count">${items.length} ${items.length === 1 ? "listing" : "listings"}</span>
+        </div>
+      </div>`;
+
   const cardsHTML = items
-    .map((item) => {
+    .map((item, cardIndex) => {
       const isProperty = item.property_type !== undefined;
       const displayTitle =
         item.title && item.title.length > 3
@@ -600,7 +689,7 @@ function renderGallery(items, category) {
                         </div>
                         ${
                           media.file_type === "video"
-                            ? `<video src="../${media.file_path}" style="object-fit: contain; background: #000;" muted loop playsinline onmouseover="this.play()" onmouseout="this.pause()" onclick="event.stopPropagation(); this.paused ? this.play() : this.pause();"></video>
+                            ? `<video src="../${media.file_path}" style="object-fit: contain;" muted loop playsinline preload="metadata" data-gl-video onmouseover="this.play()" onmouseout="this.pause()" onclick="event.stopPropagation(); this.paused ? this.play() : this.pause();"></video>
                                <div class="video-overlay" onclick="event.stopPropagation(); const v = this.previousElementSibling; v.paused ? v.play() : v.pause();">
                                    <i class="bi bi-play-fill text-white h1"></i>
                                </div>`
@@ -633,26 +722,25 @@ function renderGallery(items, category) {
 
       if (isProperty) {
         return `
-            <div class="col-md-6 col-lg-4 mb-4">
+            <div class="col-md-6 col-lg-4 mb-4 gl-card-wrap" style="--i:${cardIndex}">
                 <div class="property-card ${isSold ? "sold-out" : ""}">
                     <div class="card-img-wrapper" onclick="showPropertyDetails(${item.id})">
                         ${carouselHTML}
                     </div>
                     <div class="card-body">
                         <h3 class="card-title" onclick="showPropertyDetails(${item.id})" style="cursor:pointer">${displayTitle}</h3>
-                        <div class="card-meta text-white-50">
+                        <div class="card-meta">
                             <span><i class="bi bi-geo-alt"></i> ${location}</span>
-                            <span><i class="bi bi-patch-check-fill text-primary"></i> Verified</span>
+                            <span class="gl-chip gl-chip-verified"><i class="bi bi-patch-check-fill"></i> Verified</span>
                         </div>
-                        <div class="d-flex justify-content-between align-items-center mt-auto">
-                            <div>
-                                <span class="card-price">₹${parseFloat(item.price || 0).toLocaleString()}</span>
-                                ${item.highest_bid ? `<br><small class="text-success"><i class="bi bi-hammer"></i> Highest Bid: ₹${parseFloat(item.highest_bid).toLocaleString()}</small>` : ""}
-                            </div>
-                            <button class="btn-primary" onclick="showPropertyDetails(${item.id})">
-                                Details <i class="bi bi-arrow-right-short"></i>
-                            </button>
+                        <div class="gl-price-well mt-auto">
+                            <div class="gl-price-label">${isSold ? "Sold for" : "Asking price"}</div>
+                            <span class="card-price">₹${parseFloat(item.price || 0).toLocaleString()}</span>
+                            ${item.highest_bid ? `<span class="gl-bid"><i class="bi bi-hammer"></i> Highest bid ₹${parseFloat(item.highest_bid).toLocaleString()}</span>` : ""}
                         </div>
+                        <button class="btn-primary w-100" onclick="showPropertyDetails(${item.id})">
+                            View Details <i class="bi bi-arrow-right-short"></i>
+                        </button>
                     </div>
                 </div>
             </div>
@@ -661,7 +749,7 @@ function renderGallery(items, category) {
 
       // Advertisement Card Template
       return `
-            <div class="col-12 mb-5">
+            <div class="col-12 mb-5 gl-card-wrap" style="--i:${cardIndex}">
                 <div class="campaign-card professional-ad">
                     <div class="campaign-img-wrapper">
                          ${carouselHTML}
@@ -698,7 +786,85 @@ function renderGallery(items, category) {
     })
     .join("");
 
-  content.innerHTML = heroHTML + cardsHTML;
+  content.innerHTML = heroHTML + headHTML + cardsHTML;
+  observeCards(content);
+  autoplayVideosInView(content);
+}
+
+/**
+ * Ad videos ship without a poster frame, so a paused one renders as a black
+ * rectangle. Play them (muted) while they are on screen and pause them when
+ * they leave, which shows real footage and keeps offscreen videos off the CPU.
+ */
+function autoplayVideosInView(container) {
+  const videos = [...container.querySelectorAll("video[data-gl-video]")];
+  if (!videos.length) return;
+
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Nudge the first frame in so the card is never an empty black box.
+  videos.forEach((v) => {
+    v.addEventListener(
+      "loadedmetadata",
+      () => {
+        if (v.paused && v.currentTime === 0) v.currentTime = 0.05;
+      },
+      { once: true },
+    );
+  });
+
+  if (reduce || !("IntersectionObserver" in window)) return;
+
+  const io = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        const v = entry.target;
+        if (entry.isIntersecting) {
+          // A rejected play (autoplay policy) is fine — the frame still shows.
+          const p = v.play();
+          if (p && p.catch) p.catch(() => {});
+        } else {
+          v.pause();
+        }
+      });
+    },
+    { threshold: 0.4 },
+  );
+
+  videos.forEach((v) => io.observe(v));
+}
+
+/**
+ * Cards past the first screenful start with their entrance animation paused and
+ * play it as they scroll into view, so a long list animates progressively
+ * instead of firing every card at once behind the fold.
+ */
+function observeCards(container) {
+  const cards = [...container.querySelectorAll(".gl-card-wrap")];
+  if (!cards.length) return;
+
+  if (!("IntersectionObserver" in window)) return; // animation just runs as-is
+
+  const io = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("gl-visible");
+          io.unobserve(entry.target);
+        }
+      });
+    },
+    { rootMargin: "0px 0px -8% 0px", threshold: 0.05 },
+  );
+
+  cards.forEach((card, i) => {
+    // The first few are on screen already — let them animate immediately.
+    if (i < 3) return;
+    card.classList.add("gl-deferred");
+    // Restart the delay from zero once it scrolls in.
+    card.style.setProperty("--i", 0);
+    io.observe(card);
+  });
 }
 
 // Toggle Advertisement Info Overlay

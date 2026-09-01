@@ -127,12 +127,14 @@ try {
     }
 
     // --- Duplicate check ---
-    $dupSql = "SELECT id FROM users WHERE phone = ? OR email = ? OR aadhaar_number = ?";
+    $dupSql = "SELECT id FROM users WHERE is_deleted = 0 AND (phone = ? OR email = ? OR aadhaar_number = ?";
     $dupParams = [$phone, $email, $aadhaar];
     if ($pan_number) {
         $dupSql .= " OR pan_number = ?";
         $dupParams[] = $pan_number;
     }
+    $dupSql .= ")";
+
     $dupStmt = $pdo->prepare($dupSql);
     $dupStmt->execute($dupParams);
     if ($dupStmt->fetch()) {

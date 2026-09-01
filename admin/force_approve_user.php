@@ -5,6 +5,7 @@
  */
 require_once 'includes/header.php';
 require_once '../includes/db.php';
+require_once '../includes/rewards.php';
 
 $pdo = getDB();
 $message = '';
@@ -43,6 +44,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_approve'])) {
 
             $stmt = $pdo->prepare("INSERT INTO referral_transactions (user_id, referred_user_id, level, points_earned, percentage, transaction_type) VALUES (?, ?, 0, ?, 100, 'subscription_reward')");
             $stmt->execute([$inv['user_id'], $inv['user_id'], $inv['amount']]);
+
+            // Points changed — re-derive shares from the combined total.
+            recalcShares($pdo, $inv['user_id'], 'Registration points credited (force approve)');
         }
 
         // 3. Audit log

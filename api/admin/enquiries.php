@@ -20,6 +20,7 @@ try {
                 SELECT e.*, u.full_name as user_name, u.email as user_email
                 FROM enquiries e
                 LEFT JOIN users u ON e.user_id = u.id
+                WHERE (u.id IS NULL OR u.is_deleted = 0)
                 ORDER BY e.created_at DESC
             ");
             $enquiries = $stmt->fetchAll();

@@ -1,0 +1,643 @@
+/* ==========================================================================
+   Home tab — editorial redesign
+   Loaded after landing_home.css. Scoped under .hm so it never leaks into the
+   other tabs. Shares the founder page's visual language (aurora, glass cards,
+   scroll reveals) so the app reads as one system.
+   Mobile-first: base rules are the phone layout; wider screens opt in.
+   ========================================================================== */
+
+.hm {
+    --h-pink: #F969AA;
+    --h-rose: #D94589;
+    --h-deep: #BD2D6B;
+    --h-violet: #8B5CF6;
+    --h-ink: #f8fafc;
+    --h-mute: #9aa3b2;
+    --h-line: rgba(255, 255, 255, 0.08);
+    --h-r: 22px;
+
+    width: 100%;
+    color: var(--h-ink);
+}
+
+/* ==========================================================================
+   Motion
+   ========================================================================== */
+
+@keyframes hmDrift {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    33%      { transform: translate(20px, -18px) scale(1.09); }
+    66%      { transform: translate(-16px, 14px) scale(0.94); }
+}
+
+@keyframes hmChar {
+    from { opacity: 0; transform: translateY(26px); filter: blur(5px); }
+    to   { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+
+@keyframes hmBlink {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50%      { opacity: 0.35; transform: scale(0.75); }
+}
+
+@keyframes hmCue {
+    0%, 100% { transform: translateY(0); opacity: 0.55; }
+    50%      { transform: translateY(7px); opacity: 1; }
+}
+
+@keyframes hmSheen {
+    0%   { transform: translateX(-130%) skewX(-18deg); }
+    55%  { transform: translateX(240%) skewX(-18deg); }
+    100% { transform: translateX(240%) skewX(-18deg); }
+}
+
+/* Scroll reveal — JS adds .is-in. */
+.hm-rv {
+    opacity: 0;
+    transform: translateY(26px);
+    transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+                transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.hm-rv.is-in {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* ==========================================================================
+   Hero
+   ========================================================================== */
+
+.hm-hero {
+    position: relative;
+    border-radius: var(--h-r);
+    overflow: hidden;
+    min-height: 430px;
+    display: flex;
+    align-items: flex-end;
+    border: 1px solid var(--h-line);
+    background: #0f0f13;
+    isolation: isolate;
+}
+
+.hm-hero-media {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+}
+
+.hm-hero-media img,
+.hm-hero-media video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+/* Branded ground behind media that has not painted a frame yet. */
+.hm-hero-media::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(150deg, #1d1426 0%, #241629 48%, #14141a 100%);
+}
+
+/* Legibility scrim over the media. */
+.hm-hero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background:
+        linear-gradient(to top, rgba(8, 8, 11, 0.95) 6%, rgba(8, 8, 11, 0.55) 44%, rgba(8, 8, 11, 0.25) 100%),
+        radial-gradient(80% 60% at 15% 100%, rgba(217, 69, 137, 0.28), transparent 70%);
+    pointer-events: none;
+}
+
+.hm-aurora {
+    position: absolute;
+    inset: -20%;
+    z-index: 0;
+    filter: blur(70px);
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+.hm-blob {
+    position: absolute;
+    border-radius: 50%;
+    animation: hmDrift 20s ease-in-out infinite;
+}
+
+.hm-blob-1 {
+    width: 280px; height: 280px;
+    bottom: 6%; left: 2%;
+    background: radial-gradient(circle, rgba(249, 105, 170, 0.6), transparent 70%);
+}
+
+.hm-blob-2 {
+    width: 240px; height: 240px;
+    top: 6%; right: 6%;
+    background: radial-gradient(circle, rgba(139, 92, 246, 0.45), transparent 70%);
+    animation-duration: 26s;
+    animation-delay: -8s;
+}
+
+.hm-hero-body {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    padding: 30px 22px 26px;
+}
+
+.hm-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 10px;
+    font-size: 0.64rem;
+    font-weight: 800;
+    letter-spacing: 0.17em;
+    text-transform: uppercase;
+    color: var(--h-pink);
+}
+
+.hm-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--h-pink);
+    box-shadow: 0 0 10px var(--h-pink);
+    animation: hmBlink 2s ease-in-out infinite;
+}
+
+.hm-title {
+    margin: 0 0 8px;
+    font-size: clamp(1.85rem, 8.5vw, 3rem);
+    line-height: 1.06;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+}
+
+/* Per-character stagger; each span carries its own gradient because a parent
+   background-clip does not paint child text. */
+.hm-title .hm-ch {
+    display: inline-block;
+    background-image: linear-gradient(180deg, #ffffff 32%, #e7bdd2 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: hmChar 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: calc(var(--ci) * 38ms);
+}
+
+.hm-title .hm-sp {
+    display: inline-block;
+    width: 0.28em;
+}
+
+.hm-lede {
+    margin: 0 0 18px;
+    max-width: 44ch;
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: #cfd6e0;
+}
+
+.hm-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.hm-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 13px 22px;
+    border-radius: 100px;
+    border: none;
+    font-family: inherit;
+    font-size: 0.86rem;
+    font-weight: 700;
+    cursor: pointer;
+    overflow: hidden;
+    flex: 1 1 auto;
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease;
+}
+
+.hm-btn-primary {
+    color: #fff;
+    background: linear-gradient(135deg, var(--h-pink) 0%, var(--h-rose) 50%, var(--h-deep) 100%);
+    box-shadow: 0 10px 26px -8px rgba(217, 69, 137, 0.7);
+}
+
+/* Sheen that sweeps across the primary button. */
+.hm-btn-primary::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 45%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+    animation: hmSheen 5s ease-in-out 1.5s infinite;
+}
+
+.hm-btn-ghost {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid var(--h-line);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+
+.hm-btn:active { transform: scale(0.97); }
+
+.hm-cue {
+    display: none;
+    position: absolute;
+    left: 50%;
+    bottom: 12px;
+    z-index: 2;
+    transform: translateX(-50%);
+    color: rgba(255, 255, 255, 0.65);
+    font-size: 1.2rem;
+    animation: hmCue 2s ease-in-out infinite;
+}
+
+/* ==========================================================================
+   About
+   ========================================================================== */
+
+.hm-about {
+    position: relative;
+    margin-top: 14px;
+    padding: 26px 20px;
+    border-radius: var(--h-r);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015));
+    border: 1px solid var(--h-line);
+    overflow: hidden;
+}
+
+.hm-about::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(249, 105, 170, 0.55), transparent);
+}
+
+.hm-about-grid {
+    display: grid;
+    gap: 22px;
+    align-items: center;
+}
+
+.hm-about-text {
+    margin: 0 0 18px;
+    font-size: 0.88rem;
+    line-height: 1.68;
+    color: #c9d1dc;
+}
+
+.hm-features {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 10px;
+}
+
+.hm-features li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    line-height: 1.45;
+    color: #e4e9f0;
+}
+
+.hm-features i {
+    flex-shrink: 0;
+    margin-top: 1px;
+    font-size: 0.95rem;
+    color: var(--h-pink);
+}
+
+/* Decorative panel: concentric rings pulsing behind a building glyph. */
+.hm-about-visual {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 190px;
+    border-radius: 18px;
+    background: radial-gradient(circle at 50% 50%, rgba(249, 105, 170, 0.14), transparent 68%);
+    overflow: hidden;
+}
+
+.hm-about-visual i {
+    position: relative;
+    z-index: 1;
+    font-size: 4.6rem;
+    background: linear-gradient(160deg, var(--h-pink), var(--h-deep));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 0 22px rgba(217, 69, 137, 0.45));
+}
+
+.hm-ripple {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 108px;
+    height: 108px;
+    margin: -54px 0 0 -54px;
+    border-radius: 50%;
+    border: 1px solid rgba(249, 105, 170, 0.35);
+    animation: hmRipple 3.6s ease-out infinite;
+}
+
+.hm-ripple:nth-of-type(2) { animation-delay: 1.2s; }
+.hm-ripple:nth-of-type(3) { animation-delay: 2.4s; }
+
+@keyframes hmRipple {
+    0%   { transform: scale(0.65); opacity: 0.85; }
+    100% { transform: scale(2.1); opacity: 0; }
+}
+
+/* ==========================================================================
+   Section headings
+   ========================================================================== */
+
+.hm-sec {
+    margin-top: 26px;
+}
+
+.hm-sec-label {
+    display: inline-block;
+    margin-bottom: 7px;
+    padding: 4px 11px;
+    border-radius: 100px;
+    font-size: 0.6rem;
+    font-weight: 800;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--h-pink);
+    background: rgba(249, 105, 170, 0.1);
+    border: 1px solid rgba(249, 105, 170, 0.2);
+}
+
+.hm-sec-title {
+    margin: 0 0 16px;
+    font-size: 1.32rem;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.25;
+}
+
+/* ==========================================================================
+   Value cards
+   ========================================================================== */
+
+.hm-values {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+}
+
+.hm-value {
+    position: relative;
+    padding: 18px 15px;
+    border-radius: 18px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.014));
+    border: 1px solid var(--h-line);
+    overflow: hidden;
+    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+                border-color 0.35s ease;
+}
+
+.hm-value-icon {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    margin-bottom: 12px;
+    border-radius: 13px;
+    font-size: 1.1rem;
+    color: var(--h-pink);
+    background: linear-gradient(140deg, rgba(249, 105, 170, 0.2), rgba(139, 92, 246, 0.13));
+    border: 1px solid rgba(249, 105, 170, 0.22);
+    transition: transform 0.35s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+.hm-value h4 {
+    margin: 0 0 4px;
+    font-size: 0.92rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+}
+
+.hm-value p {
+    margin: 0;
+    font-size: 0.76rem;
+    line-height: 1.5;
+    color: var(--h-mute);
+}
+
+/* ==========================================================================
+   Steps
+   ========================================================================== */
+
+.hm-steps {
+    position: relative;
+    display: grid;
+    gap: 12px;
+}
+
+.hm-step {
+    position: relative;
+    padding: 20px 18px;
+    border-radius: 20px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.014));
+    border: 1px solid var(--h-line);
+    overflow: hidden;
+    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.35s ease;
+}
+
+.hm-step::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(249, 105, 170, 0.5), transparent);
+}
+
+.hm-step-n {
+    display: inline-grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    margin-bottom: 12px;
+    border-radius: 12px;
+    font-size: 0.85rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    color: #fff;
+    background: linear-gradient(135deg, var(--h-pink), var(--h-deep));
+    box-shadow: 0 8px 20px -8px rgba(217, 69, 137, 0.8);
+}
+
+.hm-step h3 {
+    margin: 0 0 6px;
+    font-size: 1rem;
+    font-weight: 800;
+}
+
+.hm-step p {
+    margin: 0;
+    font-size: 0.82rem;
+    line-height: 1.55;
+    color: var(--h-mute);
+}
+
+.hm-step-glyph {
+    position: absolute;
+    right: -10px;
+    bottom: -14px;
+    font-size: 4.2rem;
+    color: rgba(255, 255, 255, 0.035);
+    pointer-events: none;
+}
+
+/* ==========================================================================
+   Closing CTA
+   ========================================================================== */
+
+.hm-cta {
+    position: relative;
+    margin-top: 26px;
+    padding: 32px 22px;
+    border-radius: var(--h-r);
+    text-align: center;
+    overflow: hidden;
+    border: 1px solid var(--h-line);
+    background:
+        radial-gradient(120% 130% at 50% 0%, rgba(249, 105, 170, 0.16), transparent 62%),
+        rgba(255, 255, 255, 0.022);
+}
+
+.hm-cta h2 {
+    margin: 0 0 8px;
+    font-size: 1.45rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+}
+
+.hm-cta p {
+    margin: 0 auto 20px;
+    max-width: 42ch;
+    font-size: 0.88rem;
+    line-height: 1.6;
+    color: var(--h-mute);
+}
+
+.hm-cta .hm-actions {
+    justify-content: center;
+}
+
+/* ==========================================================================
+   Tablet and up
+   ========================================================================== */
+
+@media (min-width: 700px) {
+    .hm-hero { min-height: 520px; }
+    .hm-hero-body { padding: 46px 40px 42px; }
+    .hm-lede { font-size: 1rem; }
+    .hm-cue { display: block; }
+
+    .hm-btn { flex: 0 0 auto; padding: 14px 30px; font-size: 0.9rem; }
+
+    .hm-about {
+        margin-top: 18px;
+        padding: 42px 38px;
+    }
+
+    .hm-about-grid {
+        grid-template-columns: 1.15fr 0.85fr;
+        gap: 40px;
+    }
+
+    .hm-about-text { font-size: 0.95rem; }
+    .hm-about-visual { min-height: 250px; }
+    .hm-about-visual i { font-size: 6rem; }
+
+    .hm-values { grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .hm-value { padding: 24px 20px; }
+
+    .hm-steps { grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .hm-step { padding: 28px 24px; }
+
+    .hm-sec { margin-top: 40px; }
+    .hm-sec-title { font-size: 1.75rem; margin-bottom: 22px; }
+
+    .hm-cta { margin-top: 40px; padding: 52px 40px; }
+    .hm-cta h2 { font-size: 2rem; }
+    .hm-cta p { font-size: 0.98rem; }
+}
+
+@media (min-width: 1100px) {
+    .hm-hero { min-height: 580px; }
+    .hm-title { letter-spacing: -0.04em; }
+}
+
+/* Pointer-only flourishes — nothing sticks after a tap. */
+@media (hover: hover) {
+    .hm-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 16px 34px -10px rgba(217, 69, 137, 0.75);
+    }
+
+    .hm-stat:hover {
+        transform: translateY(-4px);
+        background: rgba(249, 105, 170, 0.06);
+        border-color: rgba(249, 105, 170, 0.24);
+    }
+
+    .hm-value:hover {
+        transform: translateY(-4px);
+        border-color: rgba(249, 105, 170, 0.26);
+    }
+
+    .hm-value:hover .hm-value-icon {
+        transform: scale(1.1) rotate(-6deg);
+    }
+
+    .hm-step:hover {
+        transform: translateY(-4px);
+        border-color: rgba(249, 105, 170, 0.26);
+    }
+}
+
+/* ==========================================================================
+   Reduced motion
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+    .hm *,
+    .hm *::before,
+    .hm *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+
+    .hm-rv {
+        opacity: 1 !important;
+        transform: none !important;
+    }
+}

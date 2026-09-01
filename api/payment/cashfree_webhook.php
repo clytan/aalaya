@@ -14,6 +14,7 @@
 
 // No session needed for webhooks
 require_once __DIR__ . '/../../includes/db.php';
+require_once __DIR__ . '/../../includes/rewards.php';
 require_once __DIR__ . '/../services/CashfreeService.php';
 
 // Log all webhook calls for debugging
@@ -158,6 +159,8 @@ try {
                ->execute([$orderAmount ?: $invoice['amount'], $invoice['user_id']]);
             $pdo->prepare("INSERT INTO referral_transactions (user_id, referred_user_id, level, points_earned, percentage, transaction_type) VALUES (?, ?, 0, ?, 100, 'subscription_reward')")
                ->execute([$invoice['user_id'], $invoice['user_id'], $orderAmount ?: $invoice['amount']]);
+            // Points changed — re-derive shares from the combined total.
+            recalcShares($pdo, $invoice['user_id'], 'Registration points credited');
             webhookLog("Reward points added for user #{$invoice['user_id']}");
         }
 

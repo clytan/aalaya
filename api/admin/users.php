@@ -3,6 +3,7 @@ header('Content-Type: application/json');
 require_once '../../includes/session.php';
 
 require_once '../../includes/db.php';
+require_once '../../includes/user_lifecycle.php';
 
 // Authentication Check
 if (!isset($_SESSION['is_logged_in']) || $_SESSION['is_logged_in'] !== true) {
@@ -61,8 +62,7 @@ try {
             // Soft delete
             $id = $_GET['id'] ?? 0;
             if ($id) {
-                $stmt = $pdo->prepare("UPDATE users SET is_deleted = 1 WHERE id = ?");
-                $stmt->execute([$id]);
+                softDeleteUser($pdo, $id);
                 echo json_encode(['success' => true, 'message' => 'User deleted successfully.']);
             } else {
                 echo json_encode(['success' => false, 'message' => 'ID is required.']);

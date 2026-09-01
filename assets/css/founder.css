@@ -1,0 +1,739 @@
+/* ==========================================================================
+   Founder Profile — editorial redesign
+   Shared by portfolio.php (standalone) and the dashboard's Founder tab.
+   Everything is scoped under .fdr so it can be injected into the dashboard
+   without touching landing.css. Mobile-first: the base rules ARE the phone
+   layout, and wider screens opt into the two-column arrangement.
+   ========================================================================== */
+
+.fdr {
+    --f-pink: #F969AA;
+    --f-rose: #D94589;
+    --f-deep: #BD2D6B;
+    --f-violet: #8B5CF6;
+    --f-ink: #f8fafc;
+    --f-mute: #9aa3b2;
+    --f-panel: rgba(255, 255, 255, 0.032);
+    --f-line: rgba(255, 255, 255, 0.08);
+    --f-r: 22px;
+
+    width: 100%;
+    color: var(--f-ink);
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    /* Contains the hero's absolutely-positioned glow blobs. */
+    position: relative;
+    overflow: hidden;
+}
+
+/* ==========================================================================
+   Motion
+   ========================================================================== */
+
+@keyframes fdrUp {
+    from { opacity: 0; transform: translateY(26px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fdrChar {
+    from { opacity: 0; transform: translateY(28px) rotate(6deg); filter: blur(6px); }
+    to   { opacity: 1; transform: translateY(0) rotate(0); filter: blur(0); }
+}
+
+@keyframes fdrDrift {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    33%      { transform: translate(18px, -22px) scale(1.08); }
+    66%      { transform: translate(-14px, 16px) scale(0.95); }
+}
+
+@keyframes fdrSpin {
+    to { transform: rotate(360deg); }
+}
+
+@keyframes fdrSpinBack {
+    to { transform: rotate(-360deg); }
+}
+
+@keyframes fdrCore {
+    0%   { opacity: 0; transform: scale(0.7); }
+    70%  { transform: scale(1.05); }
+    100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes fdrBlink {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50%      { opacity: 0.35; transform: scale(0.75); }
+}
+
+@keyframes fdrMarquee {
+    from { transform: translateX(0); }
+    to   { transform: translateX(-50%); }
+}
+
+/* Scroll reveal — JS adds .is-in when the block enters the viewport. */
+.fdr-rv {
+    opacity: 0;
+    transform: translateY(26px);
+    transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+                transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.fdr-rv.is-in {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* If JS never runs, nothing stays invisible. */
+.fdr.no-js .fdr-rv {
+    opacity: 1;
+    transform: none;
+}
+
+/* ==========================================================================
+   Hero
+   ========================================================================== */
+
+.fdr-hero {
+    position: relative;
+    border-radius: var(--f-r);
+    overflow: hidden;
+    padding: 52px 22px 44px;
+    text-align: center;
+    background: radial-gradient(120% 100% at 50% 0%, #1d1526 0%, #121216 55%, #0d0d10 100%);
+    border: 1px solid var(--f-line);
+    isolation: isolate;
+}
+
+/* Slow-drifting colour blobs. */
+.fdr-aurora {
+    position: absolute;
+    inset: -30%;
+    z-index: -2;
+    filter: blur(60px);
+    opacity: 0.75;
+}
+
+.fdr-blob {
+    position: absolute;
+    border-radius: 50%;
+    animation: fdrDrift 18s ease-in-out infinite;
+}
+
+.fdr-b1 {
+    width: 320px; height: 320px;
+    top: 4%; left: 8%;
+    background: radial-gradient(circle, rgba(249, 105, 170, 0.55), transparent 70%);
+}
+
+.fdr-b2 {
+    width: 280px; height: 280px;
+    top: 22%; right: 6%;
+    background: radial-gradient(circle, rgba(139, 92, 246, 0.4), transparent 70%);
+    animation-duration: 22s;
+    animation-delay: -6s;
+}
+
+.fdr-b3 {
+    width: 260px; height: 260px;
+    bottom: 0; left: 38%;
+    background: radial-gradient(circle, rgba(189, 45, 107, 0.45), transparent 70%);
+    animation-duration: 26s;
+    animation-delay: -12s;
+}
+
+/* Faint blueprint grid — a nod to the construction background. */
+.fdr-grid-lines {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-image:
+        linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+    background-size: 44px 44px;
+    mask-image: radial-gradient(70% 60% at 50% 40%, #000 0%, transparent 100%);
+    -webkit-mask-image: radial-gradient(70% 60% at 50% 40%, #000 0%, transparent 100%);
+}
+
+.fdr-hero-inner {
+    position: relative;
+    z-index: 1;
+}
+
+/* ---------- Avatar with counter-rotating rings ---------- */
+
+.fdr-avatar {
+    position: relative;
+    width: 132px;
+    height: 132px;
+    margin: 0 auto 26px;
+    display: grid;
+    place-items: center;
+}
+
+.fdr-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    /* A conic gradient masked to a hairline makes a rotating arc. */
+    background: conic-gradient(from 0deg, transparent 0 62%, var(--f-pink) 78%, transparent 92%);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px));
+    animation: fdrSpin 7s linear infinite;
+}
+
+.fdr-ring-2 {
+    inset: 9px;
+    background: conic-gradient(from 180deg, transparent 0 70%, var(--f-violet) 86%, transparent 96%);
+    animation: fdrSpinBack 11s linear infinite;
+}
+
+.fdr-avatar-core {
+    position: relative;
+    width: 104px;
+    height: 104px;
+    border-radius: 50%;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(150deg, #2a1b2e, #1a1420);
+    border: 1px solid rgba(249, 105, 170, 0.32);
+    box-shadow: 0 0 34px rgba(217, 69, 137, 0.32), inset 0 0 22px rgba(0, 0, 0, 0.55);
+    animation: fdrCore 0.9s cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+
+.fdr-avatar-core img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.fdr-monogram {
+    font-size: 2.1rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    background: linear-gradient(135deg, var(--f-pink), var(--f-deep));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+/* ---------- Hero type ---------- */
+
+.fdr-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 12px;
+    font-size: 0.66rem;
+    font-weight: 800;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--f-pink);
+}
+
+.fdr-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--f-pink);
+    box-shadow: 0 0 10px var(--f-pink);
+    animation: fdrBlink 2s ease-in-out infinite;
+}
+
+.fdr-name {
+    margin: 0 0 10px;
+    font-size: clamp(2rem, 11vw, 3.4rem);
+    line-height: 1.02;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    background: linear-gradient(180deg, #ffffff 30%, #d9a8c2 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+/* JS splits the name into characters for a staggered entrance. Each span needs
+   its OWN gradient: the parent's background-clip only paints the parent's text,
+   so a child that merely inherits the transparent fill renders invisible.
+   The gradient is vertical, so per-character painting looks identical. */
+.fdr-name .fdr-ch {
+    display: inline-block;
+    background: inherit;
+    background-image: linear-gradient(180deg, #ffffff 30%, #d9a8c2 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: fdrChar 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: calc(var(--ci) * 42ms);
+}
+
+.fdr-name .fdr-sp {
+    display: inline-block;
+    width: 0.28em;
+}
+
+.fdr-sub {
+    margin: 0 0 20px;
+    font-size: 0.92rem;
+    color: var(--f-mute);
+    letter-spacing: 0.02em;
+}
+
+.fdr-meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+}
+
+.fdr-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 15px;
+    border-radius: 100px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #e7ecf3;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--f-line);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+.fdr-pill i { color: var(--f-pink); }
+
+.fdr-pill-ok {
+    background: rgba(249, 105, 170, 0.12);
+    border-color: rgba(249, 105, 170, 0.28);
+    color: var(--f-pink);
+}
+
+.fdr-pill-ok i { color: inherit; }
+
+/* ==========================================================================
+   Stats
+   ========================================================================== */
+
+.fdr-stats {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.fdr-stat {
+    position: relative;
+    padding: 20px 14px;
+    border-radius: 18px;
+    text-align: center;
+    background: var(--f-panel);
+    border: 1px solid var(--f-line);
+    overflow: hidden;
+    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+                border-color 0.35s ease, background 0.35s ease;
+}
+
+/* Stagger the four tiles. */
+.fdr-stat:nth-child(1) { transition-delay: 0.00s; }
+.fdr-stat:nth-child(2) { transition-delay: 0.07s; }
+.fdr-stat:nth-child(3) { transition-delay: 0.14s; }
+.fdr-stat:nth-child(4) { transition-delay: 0.21s; }
+
+.fdr-stat::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--f-rose), transparent);
+    opacity: 0.5;
+}
+
+.fdr-stat-num {
+    font-size: 1.9rem;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    background: linear-gradient(135deg, var(--f-pink), var(--f-deep));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    font-variant-numeric: tabular-nums;
+}
+
+.fdr-stat-label {
+    margin-top: 7px;
+    font-size: 0.64rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--f-mute);
+    line-height: 1.45;
+}
+
+/* ==========================================================================
+   Cards
+   ========================================================================== */
+
+.fdr-cols {
+    display: grid;
+    gap: 14px;
+    margin-top: 14px;
+}
+
+.fdr-card {
+    position: relative;
+    padding: 24px 20px;
+    border-radius: var(--f-r);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
+    border: 1px solid var(--f-line);
+    overflow: hidden;
+}
+
+/* Hairline highlight along the top edge. */
+.fdr-card::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(249, 105, 170, 0.55), transparent);
+}
+
+.fdr-h {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    margin: 0 0 20px;
+    font-size: 0.82rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.13em;
+    color: var(--f-ink);
+}
+
+.fdr-h-icon {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    border-radius: 11px;
+    background: linear-gradient(140deg, rgba(249, 105, 170, 0.22), rgba(139, 92, 246, 0.14));
+    border: 1px solid rgba(249, 105, 170, 0.24);
+    color: var(--f-pink);
+    font-size: 0.95rem;
+}
+
+/* ---------- Info rows ---------- */
+
+.fdr-row {
+    display: flex;
+    gap: 13px;
+    padding: 14px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.fdr-row:last-child {
+    padding-bottom: 0;
+    border-bottom: none;
+}
+
+.fdr-row-icon {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    border-radius: 12px;
+    background: rgba(249, 105, 170, 0.1);
+    border: 1px solid rgba(249, 105, 170, 0.16);
+    color: var(--f-pink);
+    font-size: 1rem;
+    transition: transform 0.3s cubic-bezier(0.34, 1.4, 0.64, 1), background 0.3s ease;
+}
+
+.fdr-row-body { min-width: 0; }
+
+.fdr-row-label {
+    font-size: 0.62rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.11em;
+    color: var(--f-mute);
+    margin-bottom: 4px;
+}
+
+.fdr-row-value {
+    font-size: 0.94rem;
+    font-weight: 700;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.fdr-row-sub {
+    margin-top: 2px;
+    font-size: 0.78rem;
+    color: var(--f-mute);
+    overflow-wrap: anywhere;
+}
+
+/* ==========================================================================
+   Timeline
+   ========================================================================== */
+
+.fdr-timeline {
+    position: relative;
+    padding-left: 30px;
+}
+
+.fdr-tl-track,
+.fdr-tl-progress {
+    position: absolute;
+    left: 7px;
+    top: 6px;
+    bottom: 6px;
+    width: 2px;
+    border-radius: 2px;
+}
+
+.fdr-tl-track {
+    background: rgba(255, 255, 255, 0.09);
+}
+
+/* Height is driven by JS as the card scrolls through the viewport. */
+.fdr-tl-progress {
+    background: linear-gradient(180deg, var(--f-pink), var(--f-deep));
+    box-shadow: 0 0 12px rgba(249, 105, 170, 0.5);
+    bottom: auto;
+    height: 0;
+    transition: height 0.25s linear;
+}
+
+.fdr-tl-item {
+    position: relative;
+    padding-bottom: 24px;
+}
+
+.fdr-tl-item:last-child { padding-bottom: 0; }
+
+.fdr-tl-item::before {
+    content: "";
+    position: absolute;
+    left: -29px;
+    top: 5px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #15151a;
+    border: 2px solid rgba(255, 255, 255, 0.18);
+    transition: border-color 0.35s ease, background 0.35s ease,
+                box-shadow 0.35s ease, transform 0.35s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+/* JS lights the node once the progress line reaches it. */
+.fdr-tl-item.is-lit::before {
+    background: var(--f-rose);
+    border-color: var(--f-pink);
+    box-shadow: 0 0 0 4px rgba(249, 105, 170, 0.14), 0 0 14px rgba(249, 105, 170, 0.7);
+    transform: scale(1.12);
+}
+
+.fdr-tl-when {
+    display: inline-block;
+    margin-bottom: 6px;
+    padding: 3px 10px;
+    border-radius: 100px;
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--f-pink);
+    background: rgba(249, 105, 170, 0.1);
+    border: 1px solid rgba(249, 105, 170, 0.2);
+}
+
+.fdr-tl-role {
+    margin: 0 0 3px;
+    font-size: 0.97rem;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.fdr-tl-org {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--f-mute);
+}
+
+/* ==========================================================================
+   Skills marquee
+   ========================================================================== */
+
+.fdr-marquee {
+    position: relative;
+    overflow: hidden;
+    /* Fade both edges so chips slide out of view rather than cutting off. */
+    mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+
+.fdr-marquee-track {
+    display: flex;
+    gap: 10px;
+    width: max-content;
+    animation: fdrMarquee 34s linear infinite;
+}
+
+.fdr-marquee:hover .fdr-marquee-track,
+.fdr-marquee:focus-within .fdr-marquee-track {
+    animation-play-state: paused;
+}
+
+.fdr-skill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 10px 17px;
+    border-radius: 100px;
+    white-space: nowrap;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #e9eef5;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--f-line);
+    transition: background 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
+}
+
+.fdr-skill i {
+    color: var(--f-pink);
+    font-size: 0.9rem;
+}
+
+/* ==========================================================================
+   Closing quote
+   ========================================================================== */
+
+.fdr-quote {
+    position: relative;
+    margin-top: 14px;
+    padding: 34px 22px 28px;
+    border-radius: var(--f-r);
+    text-align: center;
+    background: radial-gradient(120% 130% at 50% 0%, rgba(249, 105, 170, 0.13), transparent 62%),
+                rgba(255, 255, 255, 0.022);
+    border: 1px solid var(--f-line);
+    overflow: hidden;
+}
+
+.fdr-quote-mark {
+    display: block;
+    font-size: 2rem;
+    line-height: 1;
+    color: var(--f-pink);
+    opacity: 0.6;
+    margin-bottom: 12px;
+}
+
+.fdr-quote-text {
+    margin: 0 auto 18px;
+    max-width: 46ch;
+    font-size: 1.02rem;
+    line-height: 1.62;
+    font-weight: 600;
+    color: #eef2f7;
+}
+
+.fdr-quote-by {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--f-mute);
+}
+
+.fdr-quote-line {
+    width: 28px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--f-pink));
+}
+
+/* ==========================================================================
+   Tablet and up
+   ========================================================================== */
+
+@media (min-width: 700px) {
+    .fdr-hero { padding: 72px 40px 60px; }
+    .fdr-avatar { width: 156px; height: 156px; }
+    .fdr-avatar-core { width: 124px; height: 124px; }
+    .fdr-monogram { font-size: 2.5rem; }
+    .fdr-sub { font-size: 1rem; }
+
+    .fdr-stats {
+        grid-template-columns: repeat(4, 1fr);
+        gap: 14px;
+        margin-top: 18px;
+    }
+
+    .fdr-stat { padding: 26px 16px; }
+    .fdr-stat-num { font-size: 2.3rem; }
+
+    .fdr-cols {
+        grid-template-columns: 1fr 1.25fr;
+        gap: 18px;
+        margin-top: 18px;
+        /* Each card keeps its natural height — stretching the shorter one just
+           leaves dead space under the last row. */
+        align-items: start;
+    }
+
+    .fdr-card { padding: 30px 28px; }
+    .fdr-quote { padding: 46px 40px 38px; margin-top: 18px; }
+    .fdr-quote-text { font-size: 1.15rem; }
+}
+
+@media (min-width: 1100px) {
+    .fdr-hero { padding: 86px 48px 72px; }
+    .fdr-quote-text { font-size: 1.24rem; }
+}
+
+/* Pointer-only flourishes — never leave a stuck state after a tap. */
+@media (hover: hover) {
+    .fdr-stat:hover {
+        transform: translateY(-4px);
+        background: rgba(249, 105, 170, 0.06);
+        border-color: rgba(249, 105, 170, 0.24);
+    }
+
+    .fdr-row:hover .fdr-row-icon {
+        transform: scale(1.1) rotate(-5deg);
+        background: rgba(249, 105, 170, 0.2);
+    }
+
+    .fdr-skill:hover {
+        transform: translateY(-2px);
+        background: rgba(249, 105, 170, 0.16);
+        border-color: rgba(249, 105, 170, 0.32);
+    }
+}
+
+/* ==========================================================================
+   Reduced motion
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+    .fdr *,
+    .fdr *::before,
+    .fdr *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+
+    .fdr-rv {
+        opacity: 1 !important;
+        transform: none !important;
+    }
+
+    .fdr-tl-progress { height: 100% !important; }
+}

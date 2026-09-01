@@ -15,12 +15,13 @@ $type = $_GET['type'] ?? 'all';
 try {
     $sql = "SELECT i.*, u.full_name, u.email, u.phone 
             FROM invoices i 
-            LEFT JOIN users u ON i.user_id = u.id ";
+            LEFT JOIN users u ON i.user_id = u.id 
+            WHERE (u.id IS NULL OR u.is_deleted = 0) ";
 
     if ($type === 'registration') {
-        $sql .= "WHERE i.description LIKE '%Registration%' ";
+        $sql .= "AND i.description LIKE '%Registration%' ";
     } elseif ($type === 'investment') {
-        $sql .= "WHERE i.description LIKE '%Investment%' ";
+        $sql .= "AND i.description LIKE '%Investment%' ";
     }
 
     $sql .= "ORDER BY i.created_at DESC";

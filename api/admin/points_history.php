@@ -16,7 +16,7 @@ try {
             u.full_name as user_name, u.referral_code as user_code,
             r.full_name as referred_user_name, r.referral_code as referred_user_code
             FROM referral_transactions t 
-            JOIN users u ON t.user_id = u.id 
+            JOIN users u ON t.user_id = u.id AND u.is_deleted = 0 
             LEFT JOIN users r ON t.referred_user_id = r.id AND t.user_id != t.referred_user_id
             ORDER BY t.created_at DESC";
             
