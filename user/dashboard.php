@@ -1,5 +1,6 @@
 <?php
 require_once '../includes/user_auth.php';
+require_once '../includes/features.php';
 $pdo = getDB();
 
 // Fetch counts for the Discover tab
@@ -74,11 +75,13 @@ $show_payment_block = !empty($pending_registration_invoice);
     <!-- Slidable Top Tabs -->
     <div class="tabs-outer">
         <div class="tabs-scrollable" id="categoryTabs">
+            <?php if (FEATURE_FOUNDER_PAGE): ?>
             <div class="category-tab" data-target="founder">
                 <i class="bi bi-person-badge-fill mobile-icon"></i>
                 <span class="tab-label-full">Founder</span>
                 <span class="tab-label-short">Founder</span>
             </div>
+            <?php endif; ?>
             <div class="category-tab active" data-target="home">
                 <i class="bi bi-house-fill mobile-icon"></i>
                 <span class="tab-label-full">Home</span>

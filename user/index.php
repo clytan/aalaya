@@ -1,5 +1,6 @@
 <?php
 require_once '../includes/session.php';
+require_once '../includes/features.php';
 if (isset($_SESSION['user_id'])) {
     header("Location: dashboard.php");
     exit;
@@ -100,11 +101,13 @@ if (isset($_GET['ref'])) {
                 <a href="../terms_and_conditions.php" target="_blank">Terms & Conditions</a> | 
                 <a href="../refund_policy.php" target="_blank">Refund Policy</a>
             </p>
+            <?php if (FEATURE_FOUNDER_PAGE): ?>
             <p class="auth-footer" style="margin-top: 14px;">
                 <a href="../portfolio.php" style="color: #F969AA; font-weight: 600; text-decoration: none; font-size: 0.85rem;">
                     <i class="bi bi-person-badge me-1"></i> Meet Our Founder
                 </a>
             </p>
+            <?php endif; ?>
         </div>
     </div>
 
