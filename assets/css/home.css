@@ -405,10 +405,13 @@
    Value cards
    ========================================================================== */
 
+/* Sits directly under the hero, so it needs its own top margin — it is not
+   wrapped in .hm-sec and would otherwise butt against the hero video. */
 .hm-values {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
     gap: 10px;
+    margin-top: 14px;
 }
 
 .hm-value {
@@ -577,7 +580,7 @@
     .hm-about-visual { min-height: 250px; }
     .hm-about-visual i { font-size: 6rem; }
 
-    .hm-values { grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .hm-values { grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 18px; }
     .hm-value { padding: 24px 20px; }
 
     .hm-steps { grid-template-columns: repeat(3, 1fr); gap: 16px; }
