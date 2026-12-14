@@ -31,7 +31,9 @@ $show_payment_block = !empty($pending_registration_invoice);
     <link rel="stylesheet" href="../assets/css/home.css">
     <link rel="stylesheet" href="../assets/css/toast.css">
     <!-- Favicon -->
-    <link rel="icon" type="image/png" href="../assets/images/logo.png">
+    <link rel="icon" href="../favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="../assets/icons/favicon-32x32.png">
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png">
 </head>
 <body>
 

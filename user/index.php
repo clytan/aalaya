@@ -24,7 +24,9 @@ if (isset($_GET['ref'])) {
     <link rel="stylesheet" href="../assets/css/toast.css">
     <link rel="manifest" href="../manifest.json">
     <!-- Favicon -->
-    <link rel="icon" type="image/png" href="../assets/images/logo.png">
+    <link rel="icon" href="../favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="../assets/icons/favicon-32x32.png">
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png">
 </head>
 <body>
 
