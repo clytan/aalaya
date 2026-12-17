@@ -2,6 +2,11 @@
 header('Content-Type: application/json');
 session_start();
 
+// Bidding has been retired: property interest is handled by contacting the team directly.
+http_response_code(410);
+echo json_encode(['success' => false, 'message' => 'Bidding is no longer available. Please contact 9902766999 for this property.']);
+exit;
+
 require_once '../../includes/db.php';
 
 if (!isset($_SESSION['user_id'])) {

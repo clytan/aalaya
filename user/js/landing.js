@@ -278,7 +278,7 @@ function renderHome(ads) {
               <ul class="hm-features">
                 <li><i class="bi bi-check-circle-fill"></i> Legally verified property listings</li>
                 <li><i class="bi bi-check-circle-fill"></i> Expert evaluation reports</li>
-                <li><i class="bi bi-check-circle-fill"></i> Competitive bidding system</li>
+                <li><i class="bi bi-check-circle-fill"></i> Direct contact with our property team</li>
                 <li><i class="bi bi-check-circle-fill"></i> End-to-end transaction support</li>
               </ul>
             </div>
@@ -298,7 +298,7 @@ function renderHome(ads) {
           <div class="hm-steps">
             ${step("01", "Discover", "Browse verified premium properties and exclusive acquisition opportunities curated by our experts.", "bi-search")}
             ${step("02", "Evaluate", "Access legal opinions, evaluation reports, and complete documentation for informed decisions.", "bi-file-earmark-check")}
-            ${step("03", "Acquire", "Place competitive bids and secure your asset with our transparent transaction system.", "bi-cash-stack")}
+            ${step("03", "Acquire", "Contact our team directly and secure your asset with our transparent transaction system.", "bi-cash-stack")}
           </div>
         </section>
 
@@ -502,34 +502,20 @@ function showPropertyDetails(id) {
                 </div>
             </div>
             
-            /*
             ${
-              item.status !== "sold"
+              item.status === "sold"
                 ? `
-            <div class="mb-4">
-                <h5 class="fw-bold mb-3">Place a Bid</h5>
-                <div class="p-3 rounded-4" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1);">
-                    ${item.highest_bid ? `<p class="mb-2 text-success"><i class="bi bi-hammer me-2"></i><strong>Current Highest Bid: ₹${parseFloat(item.highest_bid).toLocaleString()}</strong></p>` : ""}
-                    <p class="small text-white-50 mb-3">Investors can bid for this property. Bids are reviewed by admin.</p>
-                    <form id="biddingForm" class="d-flex gap-2">
-                        <input type="number" name="bid_amount" class="form-control bg-dark border-secondary text-white rounded-3" placeholder="Enter bid amount" required min="1">
-                        <button type="submit" class="btn btn-primary rounded-3 px-4">Bid</button>
-                    </form>
-                </div>
-            </div>
-            `
-                : `
             <div class="mb-4 p-3 rounded-4 text-center" style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.2);">
                 <i class="bi bi-lock-fill text-danger me-2"></i>
-                <span class="text-danger fw-bold">This property has been sold. Bidding is closed.</span>
+                <span class="text-danger fw-bold">This property has been sold.</span>
             </div>
             `
+                : ""
             }
-            */
 
             <div class="mb-4 p-4 rounded-4 text-center" style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.05);">
                 <p class="text-white-50 mb-0">For more details or to express interest, please contact:</p>
-                <h2 class="lotus-gradient-text mt-2 mb-0">9902766999</h2>
+                <h2 class="lotus-gradient-text mt-2 mb-0"><a href="tel:+919902766999" class="text-decoration-none" style="color: inherit;">9902766999</a></h2>
             </div>
 
             <!-- <button class="btn-primary w-100 py-3 mt-2" onclick="handleEnquire(this, 'property', ${item.id}, '${displayTitle.replace(/'/g, "\\'")}')">
@@ -540,40 +526,6 @@ function showPropertyDetails(id) {
 
   const bsModal = new bootstrap.Modal(modal);
   bsModal.show();
-
-  // Attach bidding form listener
-  const bidForm = document.getElementById("biddingForm");
-  if (bidForm) {
-    bidForm.addEventListener("submit", async function (e) {
-      e.preventDefault();
-      const btn = this.querySelector("button");
-      const originalHTML = btn.innerHTML;
-      btn.disabled = true;
-      btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
-
-      try {
-        const formData = new FormData(this);
-        formData.append("property_id", id);
-        const response = await fetch("../api/user/place_bid.php", {
-          method: "POST",
-          body: formData,
-        });
-        const result = await response.json();
-        if (result.success) {
-          showToast.success(result.message);
-          this.reset();
-          bsModal.hide();
-        } else {
-          showToast.error(result.message);
-        }
-      } catch (err) {
-        showToast.error("Failed to place bid.");
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = originalHTML;
-      }
-    });
-  }
 }
 
 async function handleEnquire(button, type, id, title) {
@@ -736,7 +688,7 @@ function renderGallery(items, category) {
                         <div class="gl-price-well mt-auto">
                             <div class="gl-price-label">${isSold ? "Sold for" : "Asking price"}</div>
                             <span class="card-price">₹${parseFloat(item.price || 0).toLocaleString()}</span>
-                            ${item.highest_bid ? `<span class="gl-bid"><i class="bi bi-hammer"></i> Highest bid ₹${parseFloat(item.highest_bid).toLocaleString()}</span>` : ""}
+                            ${isSold ? "" : `<a href="tel:+919902766999" class="gl-bid text-decoration-none" onclick="event.stopPropagation()"><i class="bi bi-telephone-fill"></i> Contact 9902766999</a>`}
                         </div>
                         <button class="btn-primary w-100" onclick="showPropertyDetails(${item.id})">
                             View Details <i class="bi bi-arrow-right-short"></i>
