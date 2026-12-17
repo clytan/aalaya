@@ -5,7 +5,7 @@ session_start();
 require_once '../../includes/db.php';
 
 // Authentication Check
-if (!isset($_SESSION['is_logged_in']) || $_SESSION['is_logged_in'] !== true) {
+if (empty($_SESSION['admin_id'])) { // admin only: members also carry is_logged_in
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
     exit;
 }

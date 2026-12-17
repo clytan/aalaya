@@ -3,6 +3,10 @@
  * Database Connection using PDO
  */
 
+// All dates in Aalaya are India time. The host's clock runs on US Mountain
+// time (MST, UTC-7); without this every date shown or saved is 12.5h behind.
+date_default_timezone_set('Asia/Kolkata');
+
 // Define project paths
 define('BASE_PATH', dirname(__DIR__));
 define('CONFIG_FILE', BASE_PATH . '/config/config.ini');
@@ -37,6 +41,10 @@ $options = [
 
 try {
      $pdo = new PDO($dsn, $user, $pass, $options);
+     // Read and write every TIMESTAMP column (and NOW()) in IST. TIMESTAMP
+     // values are stored as absolute instants, so existing rows simply display
+     // in IST from now on; nothing stored changes.
+     $pdo->exec("SET time_zone = '+05:30'");
 } catch (\PDOException $e) {
      // If database doesn't exist, we might need to create it or show a friendly error
      if ($e->getCode() == 1049) {

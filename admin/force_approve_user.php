@@ -6,6 +6,7 @@
 require_once 'includes/header.php';
 require_once '../includes/db.php';
 require_once '../includes/rewards.php';
+require_once '../includes/payments.php';
 
 $pdo = getDB();
 $message = '';
@@ -21,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_approve'])) {
         $pdo->beginTransaction();
 
         // Fetch invoice (allow pending OR pending_verification)
-        $stmt = $pdo->prepare("SELECT i.*, u.full_name, u.phone FROM invoices i JOIN users u ON i.user_id = u.id WHERE i.id = ? AND i.status IN ('pending', 'pending_verification')");
+        $stmt = $pdo->prepare("SELECT i.*, u.full_name, u.phone FROM invoices i JOIN users u ON i.user_id = u.id WHERE i.id = ? AND i.status IN ('pending', 'pending_verification') FOR UPDATE");
         $stmt->execute([$invoice_id]);
         $inv = $stmt->fetch();
 
@@ -34,8 +35,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_approve'])) {
         $paymentMethod = $inv['payment_method'] ?? 'cashfree';
 
         // 1. Mark paid
-        $stmt = $pdo->prepare("UPDATE invoices SET status='paid', payment_method=?, admin_comment=?, updated_at=NOW() WHERE id=?");
+        $stmt = $pdo->prepare("UPDATE invoices SET status='paid', payment_method=?, admin_comment=?, updated_at=NOW()" . paidAtSql($pdo) . " WHERE id=? AND status <> 'paid'");
         $stmt->execute([$paymentMethod, $admin_note, $invoice_id]);
+        if ($stmt->rowCount() !== 1) {
+            throw new Exception("Invoice #$invoice_id was already approved.");
+        }
 
         // 2. Reward logic (points for Registration/Subscription Fee)
         if (in_array($inv['description'], ['Registration Fee', 'Subscription Fee'])) {

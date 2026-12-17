@@ -1,4 +1,5 @@
 <?php
+date_default_timezone_set('Asia/Kolkata');
 if (session_status() === PHP_SESSION_NONE) {
     // Set session lifetime to 30 days
     $lifetime = 60 * 60 * 24 * 30;

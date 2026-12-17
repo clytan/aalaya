@@ -8,8 +8,9 @@ require_once '../../includes/session.php';
 require_once '../../includes/db.php';
 require_once '../../includes/rewards.php';
 require_once '../../includes/user_lifecycle.php';
+require_once '../../includes/payments.php';
 
-if (!isset($_SESSION['is_logged_in']) || $_SESSION['is_logged_in'] !== true) {
+if (empty($_SESSION['admin_id'])) { // admin only: members also carry is_logged_in
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
     exit;
 }
@@ -46,6 +47,11 @@ try {
 function handleGet($pdo) {
     $filter = $_GET['filter'] ?? 'all';
 
+    // Join date = when the registration/subscription fee was paid.
+    $joinedSql = paymentTrackingReady($pdo)
+        ? "(SELECT MIN(p.paid_at) FROM invoices p WHERE p.user_id = u.id AND p.status = 'paid' AND p.description IN ('Registration Fee', 'Subscription Fee'))"
+        : "NULL";
+
     // Base query with referrer info
     $sql = "SELECT 
                 u.id,
@@ -60,13 +66,15 @@ function handleGet($pdo) {
                 u.total_shares,
                 u.is_banned,
                 u.created_at,
+                $joinedSql AS joined_at,
                 ref.full_name as referred_by_name,
                 i.status as payment_status,
-                i.payment_method
+                i.payment_method,
+                i.admin_comment as payment_comment
             FROM users u
             LEFT JOIN users ref ON u.referred_by = ref.id
             LEFT JOIN (
-                SELECT user_id, status, payment_method 
+                SELECT user_id, status, payment_method, admin_comment
                 FROM invoices 
                 WHERE description IN ('Registration Fee', 'Subscription Fee')
                 ORDER BY id DESC
@@ -184,7 +192,9 @@ function handlePost($pdo) {
             INSERT INTO referral_transactions (user_id, referred_user_id, level, points_earned, percentage, transaction_type)
             VALUES (?, ?, -1, ?, 100, ?)
         ");
-        $stmt->execute([$user_id, $user_id, $amount, $transaction_type]);
+        // Ledger is signed: a debit is stored negative so that
+        // SUM(points_earned) always equals users.total_points.
+        $stmt->execute([$user_id, $user_id, $type === 'debit' ? -$amount : $amount, $transaction_type]);
 
         // Points changed — re-derive shares from the combined total.
         // Shares ratchet up only, so a debit never revokes an allocated share.
@@ -217,13 +227,14 @@ function handlePost($pdo) {
         $was_paid = false;
 
         // Check if user has ANY existing registration invoice (including paid)
-        $stmt = $pdo->prepare("SELECT id, status, payment_method, payment_id, manual_utr_id, manual_payment_screenshot, amount FROM invoices WHERE user_id = ? AND description IN ('Registration Fee', 'Subscription Fee') ORDER BY id DESC LIMIT 1");
-        $stmt->execute([$user_id]);
-        $existingInvoice = $stmt->fetch();
-
         $adminName = $_SESSION['admin_full_name'] ?? $_SESSION['admin_username'] ?? 'admin';
+        $tracking = paymentTrackingReady($pdo);
 
         $pdo->beginTransaction();
+
+        $stmt = $pdo->prepare("SELECT * FROM invoices WHERE user_id = ? AND description IN ('Registration Fee', 'Subscription Fee') ORDER BY id DESC LIMIT 1 FOR UPDATE");
+        $stmt->execute([$user_id]);
+        $existingInvoice = $stmt->fetch();
 
         if ($existingInvoice) {
             $was_paid = ($existingInvoice['status'] === 'paid');
@@ -231,7 +242,10 @@ function handlePost($pdo) {
             // Reset existing invoice to pending — clear old payment data.
             // Column names must match the schema: manual_utr_id /
             // manual_payment_screenshot (NOT utr_number / screenshot_path).
-            $stmt = $pdo->prepare("UPDATE invoices SET status = 'pending', payment_id = NULL, payment_method = 'cashfree', admin_comment = NULL, manual_payment_screenshot = NULL, manual_utr_id = NULL, amount = ?, updated_at = NOW() WHERE id = ?");
+            // Back to unpaid: the paid date and any maturity credit go too.
+            $stmt = $pdo->prepare("UPDATE invoices SET status = 'pending', payment_id = NULL, payment_method = 'cashfree', admin_comment = NULL, manual_payment_screenshot = NULL, manual_utr_id = NULL, amount = ?, updated_at = NOW()"
+                . ($tracking ? ", paid_at = NULL, maturity_credited_at = NULL, maturity_bonus_points = NULL" : "")
+                . " WHERE id = ?");
             $stmt->execute([$reg_fee, $existingInvoice['id']]);
             $invoice_id = $existingInvoice['id'];
 
@@ -256,22 +270,21 @@ function handlePost($pdo) {
                 json_encode([
                     'original_screenshot' => $existingInvoice['manual_payment_screenshot'],
                     'revoked_at'          => date('Y-m-d H:i:s'),
-                    'points_reversed'     => $was_paid ? $reg_fee : 0,
+                    'paid_at'             => $existingInvoice['paid_at'] ?? null,
+                    'maturity_bonus'      => $existingInvoice['maturity_bonus_points'] ?? null,
                 ])
             ]);
 
             // If it was previously paid, reverse the registration points that
             // were credited on approval. Logged to referral_transactions so
             // users.total_points stays reconcilable against the ledger.
+            // Reverse what was ACTUALLY credited (the original fee, not today's
+            // fee), never below zero, and log exactly what was taken back.
             if ($was_paid) {
-                $pdo->prepare("UPDATE users SET total_points = GREATEST(total_points - ?, 0) WHERE id = ?")
-                    ->execute([$reg_fee, $user_id]);
-
-                $pdo->prepare("
-                    INSERT INTO referral_transactions
-                    (user_id, referred_user_id, level, points_earned, percentage, transaction_type)
-                    VALUES (?, ?, 0, ?, 100, 'subscription_reversal')
-                ")->execute([$user_id, $user_id, -$reg_fee]);
+                deductPoints($pdo, $user_id, $existingInvoice['amount'], 'subscription_reversal');
+                if (!empty($existingInvoice['maturity_credited_at'])) {
+                    deductPoints($pdo, $user_id, $existingInvoice['maturity_bonus_points'], 'maturity_bonus_reversal');
+                }
             }
         } else {
             // Create new pending invoice

@@ -69,10 +69,15 @@ try {
             manual_payment_screenshot = ?,
             payment_method = 'manual', 
             status = 'pending_verification',
+            admin_comment = NULL,
             updated_at = NOW()
-            WHERE id = ?";
+            WHERE id = ? AND status = 'pending'";
     $stmt = $pdo->prepare($sql);
     $stmt->execute([$utr_id, $screenshot_path, $invoice_id]);
+    if ($stmt->rowCount() !== 1) {
+        echo json_encode(['success' => false, 'message' => 'This payment was already submitted. Please refresh the page.']);
+        exit;
+    }
 
     echo json_encode(['success' => true, 'message' => 'Payment details submitted for verification.']);
 } catch (Exception $e) {

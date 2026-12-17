@@ -85,7 +85,7 @@ require_once 'includes/header.php';
                     <th>Points</th>
                     <th>Shares</th>
                     <th>Status</th>
-                    <th>Joined</th>
+                    <th>Signed up / Joined</th>
                     <th style="text-align: right;">Actions</th>
                 </tr>
             </thead>
@@ -341,6 +341,8 @@ function renderUsers(data) {
             paymentBadge = '<span class="badge bg-success">Paid</span>';
         } else if (user.payment_status === 'pending_verification') {
             paymentBadge = '<span class="badge bg-warning text-dark">Pending Review</span>';
+        } else if (user.payment_status === 'pending' && user.payment_comment) {
+            paymentBadge = '<span class="badge bg-danger" title="Rejected – user must pay again">Rejected – pay again</span>';
         } else if (user.payment_status === 'pending') {
             paymentBadge = '<span class="badge bg-info text-white">Pending Payment</span>';
         } else {
@@ -359,9 +361,17 @@ function renderUsers(data) {
         // Referred by name
         let referredByText = user.referred_by_name ? `${user.referred_by_name} (#${user.referred_by})` : 'Direct';
 
-        // Date
-        const date = new Date(user.created_at);
-        const dateStr = date.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'});
+        // Dates come as "YYYY-MM-DD HH:MM:SS" (IST). Parsed by hand: Safari
+        // returns Invalid Date for that format.
+        const fmtDay = (s) => {
+            if (!s) return '';
+            const [y, m, d] = String(s).slice(0, 10).split('-');
+            return `${d} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][parseInt(m, 10) - 1]} ${y}`;
+        };
+        const dateStr = `<div title="Account created">${fmtDay(user.created_at)}</div>`
+            + (user.joined_at
+                ? `<div class="text-success fw-bold" title="Registration fee paid">Joined ${fmtDay(user.joined_at)}</div>`
+                : `<div class="text-muted">Not paid yet</div>`);
 
         // Actions
         const isPaid = user.payment_status === 'paid';
@@ -371,6 +381,9 @@ function renderUsers(data) {
                 <button class="btn btn-outline-${isPaid ? 'warning' : 'primary'}" onclick="openSendPaymentModal(${user.id}, '${safeName}', '${user.phone}', ${isPaid})" title="${isPaid ? 'Revoke & Send to Payment' : 'Send to Payment Gateway'}">
                     <i class="bi bi-credit-card"></i>
                 </button>
+                <a class="btn btn-outline-dark" href="payment_tracker.php?user=${user.id}" title="Payments & maturity">
+                    <i class="bi bi-hourglass-split"></i>
+                </a>
                 <button class="btn btn-outline-secondary" onclick="openAdjustModal(${user.id}, '${user.full_name}', ${user.total_points})" title="Adjust Points">
                     <i class="bi bi-plus-circle"></i>
                 </button>
@@ -407,7 +420,7 @@ function renderUsers(data) {
             <td class="fw-bold text-primary">${parseInt(user.total_points).toLocaleString()}</td>
             <td class="fw-bold text-success">${user.total_shares || 0}</td>
             <td>${statusBadge}</td>
-            <td class="small">${dateStr}</td>
+            <td class="small" data-order="${user.created_at || ''}">${dateStr}</td>
             <td>${actionBtns}</td>
         </tr>
         `;

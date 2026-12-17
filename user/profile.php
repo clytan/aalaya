@@ -19,7 +19,7 @@ $invStmt->execute([$user_id]);
 $investments = $invStmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Fetch User Invoices
-$invoiceStmt = $pdo->prepare("SELECT id, amount, description, status, payment_method, created_at FROM invoices WHERE user_id = ? ORDER BY created_at DESC LIMIT 20");
+$invoiceStmt = $pdo->prepare("SELECT * FROM invoices WHERE user_id = ? ORDER BY created_at DESC LIMIT 20");
 $invoiceStmt->execute([$user_id]);
 $invoices = $invoiceStmt->fetchAll(PDO::FETCH_ASSOC);
 
@@ -456,7 +456,8 @@ $remaining_next  = max(0, $share_threshold - $toward_next);
                                                         <?php echo ucwords(str_replace('_', ' ', $status)); ?>
                                                     </span>
                                                 </td>
-                                                <td class="text-white-50"><?php echo !empty($invoice['created_at']) ? date('d M Y', strtotime($invoice['created_at'])) : '-'; ?></td>
+                                                <?php $shownDate = ($status === 'paid' && !empty($invoice['paid_at'])) ? $invoice['paid_at'] : ($invoice['created_at'] ?? null); ?>
+                                                <td class="text-white-50" title="<?php echo $status === 'paid' ? 'Paid on' : 'Raised on'; ?>"><?php echo !empty($shownDate) ? date('d M Y', strtotime($shownDate)) : '-'; ?></td>
                                                 <td class="text-end">
                                                     <?php if ($status === 'pending' || $status === 'pending_verification'): ?>
                                                         <a href="payment.php?invoice_id=<?php echo (int)$invoice['id']; ?>" class="btn btn-sm btn-outline-light rounded-pill px-3">

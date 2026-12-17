@@ -6,7 +6,7 @@ require_once '../../includes/db.php';
 require_once '../../includes/user_lifecycle.php';
 
 // Authentication Check
-if (!isset($_SESSION['is_logged_in']) || $_SESSION['is_logged_in'] !== true) {
+if (empty($_SESSION['admin_id'])) { // admin only: members also carry is_logged_in
     echo json_encode(['success' => false, 'message' => 'Unauthorized access.']);
     exit;
 }

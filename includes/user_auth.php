@@ -17,6 +17,15 @@ if (!isset($_SESSION['user_id'])) {
 $pdo = getDB();
 $user_id = $_SESSION['user_id'];
 
+// Credit any registration fee that has reached its 100-month maturity. Cheap:
+// one indexed lookup, and a no-op until a payment actually matures.
+require_once __DIR__ . '/payments.php';
+try {
+    creditMaturedPayments($pdo, $user_id);
+} catch (Throwable $e) {
+    error_log('Maturity check failed for user #' . $user_id . ': ' . $e->getMessage());
+}
+
 // Derive registration payment source tag for UI access control
 if (!isset($_SESSION['user_payment_tag']) || !isset($_SESSION['hide_network_tab'])) {
     $tagStmt = $pdo->prepare("SELECT payment_method FROM invoices WHERE user_id = ? AND status = 'paid' AND description IN ('Registration Fee', 'Subscription Fee') ORDER BY id DESC LIMIT 1");

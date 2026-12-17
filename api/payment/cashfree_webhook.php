@@ -15,6 +15,7 @@
 // No session needed for webhooks
 require_once __DIR__ . '/../../includes/db.php';
 require_once __DIR__ . '/../../includes/rewards.php';
+require_once __DIR__ . '/../../includes/payments.php';
 require_once __DIR__ . '/../services/CashfreeService.php';
 
 // Log all webhook calls for debugging
@@ -140,6 +141,12 @@ try {
 
         $pdo->beginTransaction();
 
+        // The browser callback may confirm the same order concurrently: lock
+        // the row and only continue if THIS request flips it to paid.
+        $lock = $pdo->prepare("SELECT status FROM invoices WHERE id = ? FOR UPDATE");
+        $lock->execute([$invoiceId]);
+        $currentStatus = $lock->fetchColumn();
+
         // Auto-approve directly to 'paid' — Cashfree already confirmed, no admin review needed
         $utrValue = $bankReference ?: $orderId;
         $stmt = $pdo->prepare("
@@ -148,10 +155,17 @@ try {
                 payment_id = ?,
                 payment_method = 'cashfree',
                 manual_utr_id = ?,
-                updated_at = NOW()
-            WHERE id = ?
+                updated_at = NOW()" . paidAtSql($pdo) . "
+            WHERE id = ? AND status <> 'paid'
         ");
         $stmt->execute([$orderId, $utrValue, $invoiceId]);
+        if ($stmt->rowCount() !== 1) {
+            $pdo->rollBack();
+            webhookLog("Invoice #$invoiceId was paid concurrently. Skipping.");
+            http_response_code(200);
+            echo json_encode(['status' => 'ok', 'message' => 'Already paid']);
+            exit;
+        }
 
         // Run reward logic for registration/subscription fees
         if (in_array($invoice['description'], ['Registration Fee', 'Subscription Fee'])) {

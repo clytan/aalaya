@@ -1,6 +1,6 @@
 <?php
 session_start();
-if (!isset($_SESSION['is_logged_in']) || $_SESSION['is_logged_in'] !== true) {
+if (empty($_SESSION['admin_id'])) { // admin only: members also carry is_logged_in
     header('Location: index.html');
     exit;
 }
@@ -232,6 +232,9 @@ if (!$invoice) {
         <div class="invoice-meta">
             <h2><?php echo $invoice_prefix . $invoice['id']; ?></h2>
             <p>Date: <?php echo date('M d, Y', strtotime($invoice['created_at'])); ?></p>
+            <?php if (!empty($invoice['paid_at'])): ?>
+            <p>Paid on: <?php echo date('M d, Y', strtotime($invoice['paid_at'])); ?></p>
+            <?php endif; ?>
         </div>
     </div>
 

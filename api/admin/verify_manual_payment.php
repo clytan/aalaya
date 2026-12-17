@@ -3,8 +3,9 @@ header('Content-Type: application/json');
 require_once '../../includes/session.php';
 require_once '../../includes/db.php';
 require_once '../../includes/rewards.php';
+require_once '../../includes/payments.php';
 
-if (!isset($_SESSION['is_logged_in']) || $_SESSION['is_logged_in'] !== true) {
+if (empty($_SESSION['admin_id'])) { // admin only: members also carry is_logged_in
     echo json_encode(['success' => false, 'message' => 'Unauthorized. Admin login required.']);
     exit;
 }
@@ -34,7 +35,8 @@ try {
     $pdo->beginTransaction();
 
     // 1. Fetch invoice with user info
-    $stmt = $pdo->prepare("SELECT i.*, u.full_name FROM invoices i JOIN users u ON i.user_id = u.id WHERE i.id = ? AND i.status = 'pending_verification'");
+    // Lock the row so two admins (or a double click) cannot both act on it.
+    $stmt = $pdo->prepare("SELECT i.*, u.full_name, u.email FROM invoices i JOIN users u ON i.user_id = u.id WHERE i.id = ? AND i.status = 'pending_verification' FOR UPDATE");
     $stmt->execute([$invoice_id]);
     $invoice = $stmt->fetch();
 
@@ -49,8 +51,14 @@ try {
     if ($action === 'approve') {
         // 2. Mark Paid - Preserve existing payment_method if already set (e.g. 'cashfree')
         $payment_method = $invoice['payment_method'] ?? 'manual';
-        $stmt = $pdo->prepare("UPDATE invoices SET status='paid', payment_method=?, admin_comment=?, updated_at=NOW() WHERE id=?");
+        // paid_at = the moment the payment was confirmed (the user's join date).
+        $stmt = $pdo->prepare("UPDATE invoices SET status='paid', payment_method=?, admin_comment=?, updated_at=NOW()" . paidAtSql($pdo) . " WHERE id=? AND status='pending_verification'");
         $stmt->execute([$payment_method, $admin_comment ?: null, $invoice_id]);
+        if ($stmt->rowCount() !== 1) {
+            $pdo->rollBack();
+            echo json_encode(['success' => false, 'message' => 'This payment was already processed.']);
+            exit;
+        }
 
         // 3. Reward Logic (Based on payment_callback.php)
         if ($invoice['description'] === 'Registration Fee' || $invoice['description'] === 'Subscription Fee') {
@@ -118,6 +126,31 @@ try {
     }
 
     $pdo->commit();
+
+    // Tell the user their payment was rejected and send them back to pay.
+    // Best effort: a mail failure must never undo the rejection.
+    if ($action === 'reject' && !empty($invoice['email']) && filter_var($invoice['email'], FILTER_VALIDATE_EMAIL)) {
+        try {
+            require_once '../../includes/Mailer.php';
+            $config = parse_ini_file(CONFIG_FILE, true);
+            $baseUrl = rtrim($config['paths']['base_url'] ?? 'https://aalaya.info/', '/');
+            $mailer = new Mailer($config);
+            $mailer->send(
+                $invoice['email'],
+                'Action needed: your Aalaya payment could not be verified',
+                "Hello " . ($invoice['full_name'] ?: 'there') . ",\n\n" .
+                "We could not verify the payment details you submitted for your Aalaya " . strtolower($invoice['description']) . ".\n\n" .
+                "Reason: " . $admin_comment . "\n\n" .
+                "Please log in and complete the payment again (by payment gateway or UPI with the correct UTR):\n" .
+                $baseUrl . "/user/payment.php?invoice_id=" . intval($invoice_id) . "\n\n" .
+                "If you have already paid, reply to this email with your payment screenshot.\n\n" .
+                "Team Aalaya"
+            );
+        } catch (Throwable $mailError) {
+            error_log('Rejection email failed for invoice #' . $invoice_id . ': ' . $mailError->getMessage());
+        }
+    }
+
     echo json_encode(['success' => true, 'message' => $message]);
 } catch (Exception $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();

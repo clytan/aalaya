@@ -3,15 +3,19 @@ header('Content-Type: application/json');
 session_start();
 
 require_once '../../includes/db.php';
+require_once '../../includes/payments.php';
 
 // Authentication Check
-if (!isset($_SESSION['is_logged_in']) || $_SESSION['is_logged_in'] !== true) {
+if (empty($_SESSION['admin_id'])) { // admin only: members also carry is_logged_in
     echo json_encode(['success' => false, 'message' => 'Unauthorized access.']);
     exit;
 }
 
 try {
     $pdo = getDB();
+
+    // Credit any registration fee that reached 100-month maturity.
+    try { creditMaturedPayments($pdo); } catch (Throwable $e) { error_log('Maturity run failed: ' . $e->getMessage()); }
     
     // 1. Total Users (Not deleted)
     $stmtUsers = $pdo->query("SELECT COUNT(*) as count FROM users WHERE is_deleted = 0");

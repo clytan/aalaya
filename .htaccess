@@ -28,3 +28,30 @@ RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{DOCUMENT_ROOT}/user/$1.php -f
 RewriteRule ^user/([A-Za-z0-9_-]+)/?$ user/$1.php [L,QSA,NC]
+
+# ---------------------------------------------------------------------------
+# Never serve secrets, logs, or one-off maintenance scripts over the web.
+# These scripts have no login check (reset_db.php truncates tables,
+# migrate_recalculate_commissions.php zeroes every user's points). Run them,
+# if ever needed, from the server shell: php path/to/script.php
+# migrate_payment_tracking.php stays reachable: it requires an admin login.
+# ---------------------------------------------------------------------------
+<FilesMatch "(\.(ini|log|sql|md|bak)$|^error_log$)">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+<FilesMatch "^(reset_db|create_test_users|add_sample_data|debug_[A-Za-z0-9_]*|dump_schema|list_tables|download_media|urquery|backfill_media|cleanup_media|fix_config_schema|setup_[A-Za-z0-9_]*|phone_login|migrate_(?!payment_tracking)[A-Za-z0-9_]*)\.php$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>

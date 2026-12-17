@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/../../includes/session.php';
-if (!isset($_SESSION['is_logged_in']) || $_SESSION['is_logged_in'] !== true) {
+if (empty($_SESSION['admin_id'])) { // admin only: members also carry is_logged_in
     header('Location: index.html');
     exit;
 }
@@ -62,6 +62,12 @@ $current_page = basename($_SERVER['PHP_SELF']);
                 <a href="payment_verifications.php" class="nav-link <?php echo $current_page == 'payment_verifications.php' ? 'active' : ''; ?>">
                     <i class="bi bi-shield-check"></i>
                     <span>Payment Verifications</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="payment_tracker.php" class="nav-link <?php echo $current_page == 'payment_tracker.php' ? 'active' : ''; ?>">
+                    <i class="bi bi-hourglass-split"></i>
+                    <span>Payments Tracker</span>
                 </a>
             </li>
             <li class="nav-item">

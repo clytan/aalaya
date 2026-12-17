@@ -2,12 +2,20 @@
 session_start();
 require_once '../includes/db.php';
 require_once '../includes/rewards.php';
+require_once '../includes/payments.php';
 require_once __DIR__ . '/../api/services/CashfreeService.php';
 
 $invoice_id = $_GET['invoice_id'] ?? 0;
 $order_id = $_GET['order_id'] ?? '';
 
 $pdo = getDB();
+
+// Order IDs are minted as ORD_<invoice_id>_<time> (init_payment.php). Refuse an
+// order that belongs to a different invoice, so one paid order cannot be
+// replayed to mark someone else's invoice paid.
+if ($invoice_id && $order_id && strpos($order_id, 'ORD_' . intval($invoice_id) . '_') !== 0) {
+    $order_id = '';
+}
 
 if ($invoice_id && $order_id) {
     // Verify payment status with Cashfree API
@@ -18,16 +26,24 @@ if ($invoice_id && $order_id) {
 
     if ($cfStatus === 'PAID') {
         // Cashfree confirmed payment — auto-approve immediately (no admin verification needed)
-        $invStmt = $pdo->prepare("SELECT * FROM invoices WHERE id = ? AND status NOT IN ('paid')");
+        // The Cashfree webhook can confirm the same order at the same moment.
+        // Lock the invoice and only proceed if THIS request flips it to paid,
+        // so registration points are never credited twice.
+        $pdo->beginTransaction();
+        $invStmt = $pdo->prepare("SELECT * FROM invoices WHERE id = ? AND status <> 'paid' FOR UPDATE");
         $invStmt->execute([$invoice_id]);
         $invoice = $invStmt->fetch();
 
+        $marked = false;
         if ($invoice) {
-            $pdo->beginTransaction();
+            $mark = $pdo->prepare("UPDATE invoices SET status='paid', payment_id=?, payment_method='cashfree', manual_utr_id=?, updated_at=NOW()" . paidAtSql($pdo) . " WHERE id=? AND status <> 'paid'");
+            $mark->execute([$order_id, $order_id, $invoice_id]);
+            $marked = ($mark->rowCount() === 1);
+        }
 
-            // Mark as paid directly
-            $pdo->prepare("UPDATE invoices SET status='paid', payment_id=?, payment_method='cashfree', manual_utr_id=?, updated_at=NOW() WHERE id=?")
-               ->execute([$order_id, $order_id, $invoice_id]);
+        if (!$marked) {
+            $pdo->rollBack();
+        } else {
 
             // Run reward logic for registration/subscription fees
             if (in_array($invoice['description'], ['Registration Fee', 'Subscription Fee'])) {
