@@ -102,6 +102,7 @@ $sdk_mode = ($cashfree_mode === 'prod' || $cashfree_mode === 'production') ? 'pr
                     <p class="mb-0 small"><?php echo htmlspecialchars($invoice['admin_comment']); ?></p>
                 </div>
             <?php endif; ?>
+            <div id="gatewayNotice" class="alert alert-warning mb-3" role="alert" style="display:none;"></div>
             <?php if ($show_manual_payment): ?>
                 <div class="p-3 border rounded bg-white mb-3">
                     <div class="text-center mb-3">
@@ -130,9 +131,9 @@ $sdk_mode = ($cashfree_mode === 'prod' || $cashfree_mode === 'production') ? 'pr
 
             <?php if ($show_gateway_payment): ?>
                 <?php if ($show_manual_payment): ?>
-                    <div class="text-center text-muted small mb-3">or</div>
+                    <div id="gatewayDivider" class="text-center text-muted small mb-3">or</div>
                 <?php endif; ?>
-                <div class="mb-2">
+                <div class="mb-2" id="gatewaySection">
                     <button type="button" id="payGatewayBtn" class="btn btn-success w-100 py-3 fw-bold fs-6 shadow-sm">
                         <i class="bi bi-credit-card-2-front me-2"></i> Pay Online (UPI / Card / Net Banking)
                     </button>
@@ -154,9 +155,9 @@ $sdk_mode = ($cashfree_mode === 'prod' || $cashfree_mode === 'production') ? 'pr
         <div class="text-center text-muted small mt-3"><?php echo businessLegalLine(); ?></div>
     </div>
 
-    <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
+    <!-- async: a slow or blocked Cashfree script must never hold up the manual form -->
+    <script async src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
     <script>
-        const cashfree = window.Cashfree ? window.Cashfree({ mode: "<?php echo $sdk_mode; ?>" }) : null;
         const errorMsg = document.getElementById('errorMsg');
 
         // Safety: if cached/duplicated DOM appears, keep only first payment card
@@ -225,6 +226,24 @@ $sdk_mode = ($cashfree_mode === 'prod' || $cashfree_mode === 'production') ? 'pr
             });
         }
 
+        // Online payment is not working: hide it and take the user to the manual form.
+        // Reloading the page offers online payment again.
+        function useManualPayment() {
+            if (!manualPaymentForm) {
+                errorMsg.innerText = 'Online payment is not available right now. Please try again later.';
+                errorMsg.style.display = 'block';
+                return;
+            }
+            ['gatewaySection', 'gatewayDivider'].forEach(function (id) {
+                const el = document.getElementById(id);
+                if (el) el.style.display = 'none';
+            });
+            const notice = document.getElementById('gatewayNotice');
+            notice.innerText = 'Online payment is not available right now. Please pay using the QR code below, then enter your UTR / Reference ID. If money was already taken from your account, do not pay again. Contact us on 9902766999.';
+            notice.style.display = 'block';
+            notice.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
         const payGatewayBtn = document.getElementById('payGatewayBtn');
         if (payGatewayBtn) {
             payGatewayBtn.addEventListener('click', async function () {
@@ -250,11 +269,11 @@ $sdk_mode = ($cashfree_mode === 'prod' || $cashfree_mode === 'production') ? 'pr
                 }
 
                 if (result.success && result.payment_session_id) {
-                    if (!cashfree) {
-                        errorMsg.innerText = 'Cashfree SDK failed to load. Please try again.';
-                        errorMsg.style.display = 'block';
+                    if (!window.Cashfree) {
+                        useManualPayment();
                         return;
                     }
+                    const cashfree = window.Cashfree({ mode: "<?php echo $sdk_mode; ?>" });
 
                     const checkoutOptions = {
                         paymentSessionId: result.payment_session_id,
@@ -263,16 +282,16 @@ $sdk_mode = ($cashfree_mode === 'prod' || $cashfree_mode === 'production') ? 'pr
 
                     const checkoutResult = await cashfree.checkout(checkoutOptions);
                     if (checkoutResult && checkoutResult.error) {
-                        errorMsg.innerText = checkoutResult.error.message || 'Unable to open gateway checkout.';
-                        errorMsg.style.display = 'block';
+                        useManualPayment();
                     }
+                } else if (result.use_manual) {
+                    useManualPayment();
                 } else {
                     errorMsg.innerText = result.message || 'Unable to initiate gateway payment.';
                     errorMsg.style.display = 'block';
                 }
             } catch (error) {
-                errorMsg.innerText = 'Connection Error while initiating gateway payment.';
-                errorMsg.style.display = 'block';
+                useManualPayment();
             } finally {
                 btn.disabled = false;
                 btn.innerHTML = originalHtml;

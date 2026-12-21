@@ -69,6 +69,7 @@ if (isset($result['payment_session_id'])) {
 } else {
     // The gateway's own reason goes to the server log, not to the customer.
     error_log("Cashfree order $orderId failed: " . json_encode($result));
-    echo json_encode(['success' => false, 'message' => 'Online payment is not available right now. Please try again, or pay by UPI using the QR code above.']);
+    // use_manual tells the payment page to move the customer to the manual form.
+    echo json_encode(['success' => false, 'use_manual' => true, 'message' => 'Online payment is not available right now. Please pay by UPI using the QR code above.']);
 }
 ?>

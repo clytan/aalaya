@@ -58,7 +58,7 @@ RewriteRule ^user/([A-Za-z0-9_-]+)/?$ user/$1.php [L,QSA,NC]
     </IfModule>
 </FilesMatch>
 
-<FilesMatch "^(reset_db|create_test_users|add_sample_data|debug_[A-Za-z0-9_]*|dump_schema|list_tables|download_media|urquery|backfill_media|cleanup_media|fix_config_schema|setup_[A-Za-z0-9_]*|phone_login|digilocker|digilocker_init|digilocker_finalize|digilocker_callback|register_digilocker|auth_callback|validate_pan|migrate_(?!payment_tracking)[A-Za-z0-9_]*)\.php$">
+<FilesMatch "^(reset_db|create_test_users|add_sample_data|debug_[A-Za-z0-9_]*|dump_schema|list_tables|download_media|urquery|backfill_media|cleanup_media|fix_config_schema|setup_[A-Za-z0-9_]*|phone_login|digilocker|digilocker_init|digilocker_finalize|digilocker_callback|register_digilocker|auth_callback|validate_pan|register_no_entry_env|self_register|migrate_(?!payment_tracking)[A-Za-z0-9_]*)\.php$">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>
