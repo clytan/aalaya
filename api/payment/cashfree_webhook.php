@@ -9,7 +9,8 @@
  * Configure this URL in your Cashfree Dashboard:
  *   Settings → Webhooks → Add Endpoint → https://aalaya.info/api/payment/cashfree_webhook.php
  * 
- * No session required — uses signature verification instead.
+ * No session required — every payment is confirmed with Cashfree's own API before
+ * anything is marked paid, so a forged request can do nothing.
  */
 
 // No session needed for webhooks
@@ -50,34 +51,9 @@ if (!$payload) {
     exit;
 }
 
-webhookLog("Payload: " . json_encode($payload));
-
-// Verify webhook signature (Cashfree sends x-webhook-signature header)
-$signature = $_SERVER['HTTP_X_WEBHOOK_SIGNATURE'] ?? '';
-$timestamp_header = $_SERVER['HTTP_X_WEBHOOK_TIMESTAMP'] ?? '';
-
-// Load config to get secret
-$configPath = __DIR__ . '/../../config/config.prod.ini';
-if (file_exists(__DIR__ . '/../../config/config.ini')) {
-    $configPath = __DIR__ . '/../../config/config.ini';
-}
-$config = file_exists($configPath) ? parse_ini_file($configPath, true) : [];
-$webhookSecret = $config['cashfree']['webhook_secret'] ?? '';
-
-// Note: If webhook_secret is not configured, we still process but log a warning
-if (empty($webhookSecret)) {
-    webhookLog("WARNING: webhook_secret not configured in config. Skipping signature verification.");
-} elseif (!empty($signature)) {
-    // Cashfree webhook signature verification
-    $computedSignature = base64_encode(hash_hmac('sha256', $timestamp_header . $rawBody, $webhookSecret, true));
-    if ($computedSignature !== $signature) {
-        webhookLog("ERROR: Signature mismatch. Expected: $computedSignature, Got: $signature");
-        http_response_code(401);
-        echo json_encode(['status' => 'error', 'message' => 'Invalid signature']);
-        exit;
-    }
-    webhookLog("Signature verified OK");
-}
+// The request body is never trusted: anyone can post to this URL. It only tells
+// us WHICH order to look at; whether it is paid, and for how much, is asked from
+// Cashfree directly (see getOrderStatus below).
 
 // Extract payment data from webhook payload
 // Cashfree webhook format: { "data": { "order": { ... }, "payment": { ... } }, "event_time": "...", "type": "PAYMENT_SUCCESS_WEBHOOK" }
@@ -101,16 +77,14 @@ if (empty($orderId)) {
     exit;
 }
 
-// Parse invoice_id from order_id format: ORD_{invoice_id}_{timestamp}
-$parts = explode('_', $orderId);
-$invoiceId = intval($parts[1] ?? 0);
-
-if (!$invoiceId) {
-    webhookLog("ERROR: Could not parse invoice_id from order_id: $orderId");
+// Order IDs are minted as ORD_<invoice_id>_<time> (init_payment.php).
+if (!is_string($orderId) || !preg_match('/^ORD_(\d+)_\d+$/', $orderId, $m)) {
+    webhookLog("Ignored: not an Aalaya order id");
     http_response_code(200);
     echo json_encode(['status' => 'ok', 'message' => 'Unparseable order_id']);
     exit;
 }
+$invoiceId = intval($m[1]);
 
 $pdo = getDB();
 
@@ -127,8 +101,26 @@ try {
         exit;
     }
 
+    // Ask Cashfree itself. If it cannot be reached, answer 503 so it retries later.
+    $order = (new CashfreeService())->getOrderStatus($orderId);
+    $confirmedStatus = strtoupper($order['order_status'] ?? '');
+    if ($confirmedStatus === '') {
+        webhookLog("ERROR: Could not confirm order $orderId with Cashfree");
+        http_response_code(503);
+        echo json_encode(['status' => 'error', 'message' => 'Order could not be confirmed']);
+        exit;
+    }
+    $orderAmount = floatval($order['order_amount'] ?? 0);
+
+    if ($confirmedStatus === 'PAID' && $orderAmount + 0.01 < floatval($invoice['amount'])) {
+        webhookLog("ERROR: Order $orderId is for $orderAmount but invoice #$invoiceId is {$invoice['amount']}. Not approved.");
+        http_response_code(200);
+        echo json_encode(['status' => 'ok', 'message' => 'Amount mismatch']);
+        exit;
+    }
+
     // Only process if payment is confirmed
-    if ($orderStatus === 'PAID' || $eventType === 'PAYMENT_SUCCESS_WEBHOOK') {
+    if ($confirmedStatus === 'PAID') {
         $currentStatus = $invoice['status'];
 
         // Already paid? Skip (prevents double reward if callback already ran)
@@ -170,9 +162,9 @@ try {
         // Run reward logic for registration/subscription fees
         if (in_array($invoice['description'], ['Registration Fee', 'Subscription Fee'])) {
             $pdo->prepare("UPDATE users SET total_points = total_points + ? WHERE id = ?")
-               ->execute([$orderAmount ?: $invoice['amount'], $invoice['user_id']]);
+               ->execute([$invoice['amount'], $invoice['user_id']]);
             $pdo->prepare("INSERT INTO referral_transactions (user_id, referred_user_id, level, points_earned, percentage, transaction_type) VALUES (?, ?, 0, ?, 100, 'subscription_reward')")
-               ->execute([$invoice['user_id'], $invoice['user_id'], $orderAmount ?: $invoice['amount']]);
+               ->execute([$invoice['user_id'], $invoice['user_id'], $invoice['amount']]);
             // Points changed — re-derive shares from the combined total.
             recalcShares($pdo, $invoice['user_id'], 'Registration points credited');
             webhookLog("Reward points added for user #{$invoice['user_id']}");
@@ -205,7 +197,7 @@ try {
         $pdo->commit();
         webhookLog("SUCCESS: Invoice #$invoiceId auto-approved to paid (was: $currentStatus)");
     } else {
-        webhookLog("Non-PAID event for Invoice #$invoiceId. Status: $orderStatus. No action taken.");
+        webhookLog("Non-PAID event for Invoice #$invoiceId. Status: $confirmedStatus. No action taken.");
     }
 
     http_response_code(200);
@@ -215,6 +207,6 @@ try {
     if ($pdo->inTransaction()) $pdo->rollBack();
     webhookLog("ERROR: " . $e->getMessage());
     http_response_code(500);
-    echo json_encode(['status' => 'error', 'message' => $e->getMessage()]);
+    echo json_encode(['status' => 'error', 'message' => 'Could not process']);
 }
 ?>

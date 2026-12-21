@@ -28,7 +28,7 @@ try {
     }
 
     // Generate 6-digit OTP
-    $otp = str_pad(rand(0, 999999), 6, '0', STR_PAD_LEFT);
+    $otp = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
     $expiry = date('Y-m-d H:i:s', strtotime('+15 minutes'));
 
     // Store OTP in system_config or a dedicated table? 
@@ -65,7 +65,7 @@ try {
     if ($mailer->send($email, $subject, $message)) {
         echo json_encode(['success' => true, 'message' => 'OTP has been sent to your email.']);
     } else {
-        error_log("Email delivery failed to $email for OTP $otp");
+        error_log("Email delivery failed to $email");
         echo json_encode(['success' => false, 'message' => 'Email delivery failed. Please check with administrator.']);
     }
 
