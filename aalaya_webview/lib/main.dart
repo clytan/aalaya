@@ -74,6 +74,37 @@ class _WebViewScreenState extends State<WebViewScreen> {
     }
   }
 
+  /// Opens tel:, upi:, phonepe:, whatsapp: ... in the matching app.
+  ///
+  /// Launches directly rather than asking canLaunchUrl first: Android and iOS
+  /// answer "no" for any scheme not declared in the app, which made the UPI
+  /// buttons on the payment page do nothing.
+  Future<void> _openExternally(String url) async {
+    try {
+      final opened = await launchUrl(
+        Uri.parse(_unwrapIntent(url)),
+        mode: LaunchMode.externalApplication,
+      );
+      if (opened) return;
+    } catch (_) {
+      // No app installed for this link; fall through to the message.
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('No app found on this phone to open this link.')),
+    );
+  }
+
+  /// intent://pay?pa=x#Intent;scheme=upi;package=...;end → upi://pay?pa=x
+  String _unwrapIntent(String url) {
+    if (!url.startsWith('intent:')) return url;
+    final parts = url.split('#Intent;');
+    final scheme = parts.length > 1
+        ? RegExp(r'(?:^|;)scheme=([^;]+)').firstMatch(parts[1])?.group(1)
+        : null;
+    return scheme == null ? url : parts[0].replaceFirst('intent:', '$scheme:');
+  }
+
   void _initializeWebView() {
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
@@ -101,10 +132,13 @@ class _WebViewScreenState extends State<WebViewScreen> {
               return NavigationDecision.navigate;
             }
 
-            // tel:, mailto:, whatsapp:, tg: etc. → external app
-            if (await canLaunchUrl(uri)) {
-              await launchUrl(uri, mode: LaunchMode.externalApplication);
+            // about:blank, data: etc. are used by payment pages inside frames
+            if (uri.scheme == 'about' || uri.scheme == 'data') {
+              return NavigationDecision.navigate;
             }
+
+            // tel:, mailto:, whatsapp:, UPI apps etc. → external app
+            await _openExternally(request.url);
             return NavigationDecision.prevent;
           },
         ),

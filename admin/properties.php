@@ -194,5 +194,5 @@ require_once 'includes/header.php';
     </div>
 </div>
 
-<script src="js/admin-properties.js"></script>
+<script src="js/admin-properties.js?v=<?php echo @filemtime(__DIR__ . '/js/admin-properties.js'); ?>"></script>
 <?php require_once 'includes/footer.php'; ?>

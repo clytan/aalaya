@@ -15,7 +15,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32x32.png">
     <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
     <!-- Shared founder profile component styles (also used by the dashboard tab) -->
-    <link rel="stylesheet" href="assets/css/founder.css">
+    <link rel="stylesheet" href="assets/css/founder.css?v=<?php echo @filemtime(__DIR__ . '/assets/css/founder.css'); ?>">
     <style>
         :root {
             --brand-primary: #D94589;
@@ -144,6 +144,6 @@
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <!-- Founder profile behaviour, shared with the dashboard tab -->
-    <script src="assets/js/founder.js"></script>
+    <script src="assets/js/founder.js?v=<?php echo @filemtime(__DIR__ . '/assets/js/founder.js'); ?>"></script>
 </body>
 </html>

@@ -59,7 +59,7 @@ $remaining_next  = max(0, $share_threshold - $toward_next);
     <!-- Bootstrap 5 -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Custom CSS (Reusing Landing styles for consistency) -->
-    <link rel="stylesheet" href="css/landing.css">
+    <link rel="stylesheet" href="css/landing.css?v=<?php echo @filemtime(__DIR__ . '/css/landing.css'); ?>">
     <style>
         /* Specific Profile Overrides */
         .profile-header-card {
@@ -488,8 +488,8 @@ $remaining_next  = max(0, $share_threshold - $toward_next);
     </main>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-    <link rel="stylesheet" href="../assets/css/toast.css">
-    <script src="../assets/js/toast.js"></script>
+    <link rel="stylesheet" href="../assets/css/toast.css?v=<?php echo @filemtime(__DIR__ . '/../assets/css/toast.css'); ?>">
+    <script src="../assets/js/toast.js?v=<?php echo @filemtime(__DIR__ . '/../assets/js/toast.js'); ?>"></script>
     <script>
         function showEmailEdit() {
             document.getElementById('emailDisplay').style.display = 'none';

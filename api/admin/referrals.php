@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../../includes/session.php';
 require_once __DIR__ . '/../../includes/db.php';
+require_once __DIR__ . '/../../includes/user_serials.php';
 
 if (empty($_SESSION['admin_id'])) { // admin only: members also carry is_logged_in
     http_response_code(401);
@@ -67,6 +68,7 @@ if ($method === 'GET') {
     $sql = "
         SELECT
             u.id,
+            sn.serial_no,
             u.full_name,
             u.email,
             u.phone,
@@ -93,7 +95,7 @@ if ($method === 'GET') {
             WHERE transaction_type IN ('subscription_reward','share_commission','investment_reward')
             GROUP BY user_id
         ) pe ON pe.user_id = u.id
-    ";
+    " . userSerialJoin();
 
     // Rebuild WHERE after joins (filter on computed cols needs outer query)
     if ($filter === 'has_referrals' || $filter === 'no_referrals') {

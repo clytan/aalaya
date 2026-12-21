@@ -46,7 +46,7 @@ function renderUsers(users) {
 
     tbody.innerHTML = users.map(user => `
         <tr>
-            <td>#${user.id}</td>
+            <td data-order="${user.serial_no || user.id}"><div class="fw-bold">${user.serial_no || '–'}</div><div class="small text-muted" title="Permanent user ID">ID ${user.id}</div></td>
             <td class="fw-bold">${user.full_name}</td>
             <td>${user.email || '<span class="text-muted">N/A</span>'}</td>
             <td>${user.phone || '<span class="text-muted">N/A</span>'}</td>

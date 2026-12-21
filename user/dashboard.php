@@ -22,14 +22,14 @@ $show_payment_block = !empty($pending_registration_invoice);
     <!-- Bootstrap Grid only for gallery -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Custom Landing CSS -->
-    <link rel="stylesheet" href="css/landing.css">
+    <link rel="stylesheet" href="css/landing.css?v=<?php echo @filemtime(__DIR__ . '/css/landing.css'); ?>">
     <!-- css/landing_home.css retired: the Home tab is now styled by home.css.
          All 22 of its selectors are unused; file kept on disk for reference. -->
-    <link rel="stylesheet" href="../assets/css/founder.css">
+    <link rel="stylesheet" href="../assets/css/founder.css?v=<?php echo @filemtime(__DIR__ . '/../assets/css/founder.css'); ?>">
     <!-- Loaded after landing.css so they refine the gallery/home styles -->
-    <link rel="stylesheet" href="../assets/css/gallery.css">
-    <link rel="stylesheet" href="../assets/css/home.css">
-    <link rel="stylesheet" href="../assets/css/toast.css">
+    <link rel="stylesheet" href="../assets/css/gallery.css?v=<?php echo @filemtime(__DIR__ . '/../assets/css/gallery.css'); ?>">
+    <link rel="stylesheet" href="../assets/css/home.css?v=<?php echo @filemtime(__DIR__ . '/../assets/css/home.css'); ?>">
+    <link rel="stylesheet" href="../assets/css/toast.css?v=<?php echo @filemtime(__DIR__ . '/../assets/css/toast.css'); ?>">
     <!-- Favicon -->
     <link rel="icon" href="../favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="32x32" href="../assets/icons/favicon-32x32.png">
@@ -195,8 +195,8 @@ $show_payment_block = !empty($pending_registration_invoice);
 
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="../assets/js/founder.js"></script>
-    <script src="../assets/js/toast.js"></script>
-    <script src="js/landing.js"></script>
+    <script src="../assets/js/founder.js?v=<?php echo @filemtime(__DIR__ . '/../assets/js/founder.js'); ?>"></script>
+    <script src="../assets/js/toast.js?v=<?php echo @filemtime(__DIR__ . '/../assets/js/toast.js'); ?>"></script>
+    <script src="js/landing.js?v=<?php echo @filemtime(__DIR__ . '/js/landing.js'); ?>"></script>
 </body>
 </html>

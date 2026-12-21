@@ -4,6 +4,7 @@ require_once '../../includes/session.php';
 
 require_once '../../includes/db.php';
 require_once '../../includes/user_lifecycle.php';
+require_once '../../includes/user_serials.php';
 
 // Authentication Check
 if (empty($_SESSION['admin_id'])) { // admin only: members also carry is_logged_in
@@ -20,6 +21,7 @@ try {
             // List all users with their latest registration/subscription payment status
             $sql = "SELECT 
                         u.id, 
+                        sn.serial_no,
                         u.full_name, 
                         u.email, 
                         u.phone, 
@@ -28,13 +30,14 @@ try {
                         u.pan_number, 
                         u.total_points, 
                         u.total_shares, 
+                        u.total_investment_amount,
                         u.is_banned, 
                         u.created_at,
                         (SELECT status FROM invoices 
                          WHERE user_id = u.id 
                          AND description IN ('Registration Fee', 'Subscription Fee') 
                          ORDER BY id DESC LIMIT 1) as payment_status
-                    FROM users u 
+                    FROM users u " . userSerialJoin() . "
                     WHERE u.is_deleted = 0 
                     ORDER BY u.created_at DESC";
             

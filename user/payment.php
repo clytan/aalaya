@@ -101,16 +101,7 @@ $sdk_mode = ($cashfree_mode === 'prod' || $cashfree_mode === 'production') ? 'pr
                     <p class="mb-0 small"><?php echo htmlspecialchars($invoice['admin_comment']); ?></p>
                 </div>
             <?php endif; ?>
-            <?php if ($show_gateway_payment): ?>
-                <div class="mb-4">
-                    <button type="button" id="payGatewayBtn" class="btn btn-success w-100 py-3 fw-bold fs-6 shadow-sm">
-                        <i class="bi bi-credit-card-2-front me-2"></i> Pay via Secure Gateway
-                    </button>
-                </div>
-            <?php endif; ?>
-
             <?php if ($show_manual_payment): ?>
-                <div class="text-center text-muted small mb-3">or</div>
                 <div class="p-3 border rounded bg-white mb-3">
                     <div class="text-center mb-3">
                         <div class="fw-bold mb-1">Pay via UPI (Manual)</div>
@@ -133,6 +124,18 @@ $sdk_mode = ($cashfree_mode === 'prod' || $cashfree_mode === 'production') ? 'pr
                         </div>
                         <button type="submit" id="submitBtn" class="btn btn-primary w-100 fw-bold">Submit for Verification</button>
                     </form>
+                </div>
+            <?php endif; ?>
+
+            <?php if ($show_gateway_payment): ?>
+                <?php if ($show_manual_payment): ?>
+                    <div class="text-center text-muted small mb-3">or</div>
+                <?php endif; ?>
+                <div class="mb-2">
+                    <button type="button" id="payGatewayBtn" class="btn btn-success w-100 py-3 fw-bold fs-6 shadow-sm">
+                        <i class="bi bi-credit-card-2-front me-2"></i> Pay Online (UPI / Card / Net Banking)
+                    </button>
+                    <div class="text-center text-muted small mt-2">Secure payment by Cashfree. Your account is activated automatically.</div>
                 </div>
             <?php endif; ?>
         </div>
@@ -225,6 +228,7 @@ $sdk_mode = ($cashfree_mode === 'prod' || $cashfree_mode === 'production') ? 'pr
             payGatewayBtn.addEventListener('click', async function () {
             const btn = this;
             const originalHtml = btn.innerHTML;
+            errorMsg.style.display = 'none';
             btn.disabled = true;
             btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Connecting...';
 

@@ -3,6 +3,7 @@ header('Content-Type: application/json');
 require_once '../../includes/session.php';
 require_once '../../includes/db.php';
 require_once '../../includes/user_lifecycle.php';
+require_once '../../includes/user_serials.php';
 
 if (empty($_SESSION['admin_id'])) { // admin only: members also carry is_logged_in
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
@@ -17,6 +18,7 @@ try {
         // Get all users with their registration invoice status
         $sql = "SELECT 
                     u.id,
+                    sn.serial_no,
                     u.full_name,
                     u.email,
                     u.phone,
@@ -37,7 +39,7 @@ try {
                     i.manual_utr_id,
                     i.created_at as invoice_date,
                     i.updated_at as payment_date
-                FROM users u
+                FROM users u" . userSerialJoin() . "
                 LEFT JOIN invoices i ON i.id = (
                     SELECT id FROM invoices 
                     WHERE user_id = u.id 

@@ -62,7 +62,7 @@ require_once 'includes/header.php';
         <table id="auditTable" class="table table-hover" style="width:100%;">
             <thead>
                 <tr>
-                    <th>ID</th>
+                    <th>No.</th>
                     <th>Name</th>
                     <th>Phone</th>
                     <th>Referred By</th>
@@ -116,5 +116,5 @@ require_once 'includes/header.php';
     </div>
 </div>
 
-<script src="js/admin-user-audit.js"></script>
+<script src="js/admin-user-audit.js?v=<?php echo @filemtime(__DIR__ . '/js/admin-user-audit.js'); ?>"></script>
 <?php require_once 'includes/footer.php'; ?>

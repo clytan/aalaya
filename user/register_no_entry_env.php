@@ -17,8 +17,8 @@ $reg_fee = ($reg_fee === false || floatval($reg_fee) <= 0) ? 1111 : floatval($re
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Create Account | Aalaya</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
-    <link rel="stylesheet" href="css/user-style.css">
-    <link rel="stylesheet" href="../assets/css/toast.css">
+    <link rel="stylesheet" href="css/user-style.css?v=<?php echo @filemtime(__DIR__ . '/css/user-style.css'); ?>">
+    <link rel="stylesheet" href="../assets/css/toast.css?v=<?php echo @filemtime(__DIR__ . '/../assets/css/toast.css'); ?>">
     <link rel="manifest" href="../manifest.json">
 </head>
 <body>
@@ -136,7 +136,7 @@ $reg_fee = ($reg_fee === false || floatval($reg_fee) <= 0) ? 1111 : floatval($re
         </div>
     </div>
 
-    <script src="../assets/js/toast.js"></script>
+    <script src="../assets/js/toast.js?v=<?php echo @filemtime(__DIR__ . '/../assets/js/toast.js'); ?>"></script>
     <script>
     document.addEventListener('DOMContentLoaded', function() {
         // Convert PAN to uppercase in actual input value (not just display)

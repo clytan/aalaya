@@ -84,13 +84,13 @@ function renderTable(users) {
 
     tbody.innerHTML = users.map(user => `
         <tr data-status="${getStatusCategory(user)}">
-            <td>#${user.id}</td>
+            <td data-order="${user.serial_no || user.id}"><div class="fw-bold">${user.serial_no || '–'}</div><div class="small text-muted" title="Permanent user ID">ID ${user.id}</div></td>
             <td>
                 <strong>${user.full_name || 'N/A'}</strong>
                 ${user.is_banned == 1 ? '<br><span class="status-badge status-danger" style="font-size:10px;">Banned</span>' : ''}
             </td>
             <td>${user.phone || '<span class="text-muted">N/A</span>'}</td>
-            <td>${user.referred_by_name ? user.referred_by_name + ' <small class="text-muted">(#' + user.referred_by + ')</small>' : '<span class="text-muted">Direct</span>'}</td>
+            <td>${user.referred_by_name ? user.referred_by_name + ' <small class="text-muted">(ID ' + user.referred_by + ')</small>' : '<span class="text-muted">Direct</span>'}</td>
             <td>${getStatusBadge(user)}</td>
             <td>${getPaymentMethod(user)}</td>
             <td>${user.invoice_amount ? '₹' + parseFloat(user.invoice_amount).toLocaleString() : '<span class="text-muted">—</span>'}</td>

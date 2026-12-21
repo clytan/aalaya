@@ -73,5 +73,5 @@ require_once 'includes/header.php';
     </div>
 </div>
 
-<script src="js/admin-enquiries.js"></script>
+<script src="js/admin-enquiries.js?v=<?php echo @filemtime(__DIR__ . '/js/admin-enquiries.js'); ?>"></script>
 <?php require_once 'includes/footer.php'; ?>

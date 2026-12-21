@@ -93,7 +93,7 @@ require_once 'includes/header.php';
         <table id="dashboardRegistrationsTable" class="table table-hover" style="width:100%;">
             <thead>
                 <tr>
-                    <th>ID</th>
+                    <th>No.</th>
                     <th>Name</th>
                     <th>Phone</th>
                     <th>Account Created</th>
@@ -146,5 +146,5 @@ require_once 'includes/header.php';
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="js/admin-dashboard.js"></script>
+<script src="js/admin-dashboard.js?v=<?php echo @filemtime(__DIR__ . '/js/admin-dashboard.js'); ?>"></script>
 <?php require_once 'includes/footer.php'; ?>

@@ -156,7 +156,7 @@ require_once 'includes/header.php';
     function render() {
         const data = rows.filter(passesFilters).map(r => [
             `<a class="pt-user-link" data-user="${r.user_id}">
-                <div class="fw-bold">${esc(r.full_name)}${r.is_deleted == 1 ? ' <span class="status-badge status-danger">deleted</span>' : ''}</div>
+                <div class="fw-bold">${r.serial_no ? r.serial_no + '. ' : ''}${esc(r.full_name)}${r.is_deleted == 1 ? ' <span class="status-badge status-danger">deleted</span>' : ''}</div>
                 <div class="small text-muted">${esc(r.phone)} · ${esc(r.referral_code)}</div></a>`,
             esc(r.type) + (r.rejections > 0 ? `<div class="small text-danger">${r.rejections} rejection${r.rejections > 1 ? 's' : ''} before paying</div>` : ''),
             `<span data-order="${r.amount}">${money(r.amount)}</span>`,
@@ -227,7 +227,7 @@ require_once 'includes/header.php';
             const d = await res.json();
             if (!d.success) throw new Error(d.message || 'Failed to load user');
             const u = d.user;
-            document.getElementById('ptUserTitle').textContent = `${u.full_name || 'User'} · #${u.id}`;
+            document.getElementById('ptUserTitle').textContent = `${u.serial_no ? u.serial_no + '. ' : ''}${u.full_name || 'User'} · ID ${u.id}`;
 
             const payRows = d.payments.map(p => `
                 <tr>

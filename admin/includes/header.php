@@ -29,8 +29,8 @@ $current_page = basename($_SERVER['PHP_SELF']);
     <script src="https://cdn.datatables.net/responsive/2.5.0/js/dataTables.responsive.min.js"></script>
     <script src="https://cdn.datatables.net/responsive/2.5.0/js/responsive.bootstrap5.min.js"></script>
     <!-- Custom CSS -->
-    <link rel="stylesheet" href="css/admin-style.css">
-    <link rel="stylesheet" href="../assets/css/toast.css">
+    <link rel="stylesheet" href="css/admin-style.css?v=<?php echo @filemtime(__DIR__ . '/../css/admin-style.css'); ?>">
+    <link rel="stylesheet" href="../assets/css/toast.css?v=<?php echo @filemtime(__DIR__ . '/../../assets/css/toast.css'); ?>">
     <!-- Favicon -->
     <link rel="icon" href="../favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="32x32" href="../assets/icons/favicon-32x32.png">
@@ -56,6 +56,12 @@ $current_page = basename($_SERVER['PHP_SELF']);
                 <a href="users_management.php" class="nav-link <?php echo $current_page == 'users_management.php' ? 'active' : ''; ?>">
                     <i class="bi bi-people"></i>
                     <span>Users Management</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="signup_activity.php" class="nav-link <?php echo $current_page == 'signup_activity.php' ? 'active' : ''; ?>">
+                    <i class="bi bi-person-lines-fill"></i>
+                    <span>Signup Activity</span>
                 </a>
             </li>
             <li class="nav-item">

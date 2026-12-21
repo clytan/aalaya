@@ -7,72 +7,72 @@
  * Returns JSON: { success, url }
  */
 header('Content-Type: application/json');
-session_start();
+require_once '../../includes/session.php';
+require_once '../../includes/db.php';
+require_once '../../includes/invite_helper.php';
+require_once '../../includes/signup.php';
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
+function initFail(string $message): void
+{
+    echo json_encode(['success' => false, 'message' => $message]);
     exit;
 }
 
-$config    = parse_ini_file(__DIR__ . '/../../config/config.ini', true);
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    initFail('Method not allowed.');
+}
+
+$pdo        = getDB();
+$invite_ref = trim($_POST['invite_ref'] ?? '');
+$referrer   = findInviteReferrer($pdo, $invite_ref);
+if (!$referrer) {
+    initFail('This invitation link is not valid. Please ask your referrer for a new one.');
+}
+
+$config    = parse_ini_file(CONFIG_FILE, true);
 $company   = $config['digilocker_meon']['company_name'] ?? '';
 $secret    = $config['digilocker_meon']['secret_token']  ?? '';
 $base      = rtrim($config['digilocker_meon']['base_url'] ?? 'https://digilocker.meon.co.in', '/');
 $site_base = rtrim($config['paths']['base_url'] ?? '', '/');
 
-// Preserve invite ref across the DigiLocker redirect
-$invite_ref = trim($_POST['invite_ref'] ?? '');
-if ($invite_ref) {
-    $_SESSION['digi_invite_ref'] = $invite_ref;
+// Preserve the invite across the DigiLocker redirect (cookie = session backup).
+signupAttempt(true);
+$_SESSION['digi_invite_ref'] = $invite_ref;
+signupSetCookie(INVITE_COOKIE, $invite_ref, time() + SIGNUP_HOURS * 3600);
+$who = ['referrer_id' => $referrer['id']];
+
+// ---- Step 1: Get Meon access token (one retry: a blip should not end a sign-up) ----
+$tokenResp = null;
+for ($try = 0; $try < 2 && empty($tokenResp['status']); $try++) {
+    $tokenResp = meonPost("$base/get_access_token", [
+        'company_name' => $company,
+        'secret_token' => $secret,
+    ]);
 }
 
-// ---- Step 1: Get Meon access token ----
-$tokenResp = meonPost("$base/get_access_token", [
-    'company_name' => $company,
-    'secret_token' => $secret,
-]);
-
-if (!$tokenResp || !($tokenResp['status'] ?? false)) {
-    echo json_encode(['success' => false, 'message' => $tokenResp['msg'] ?? 'Could not reach DigiLocker service. Please try again.']);
-    exit;
+if (empty($tokenResp['status']) || empty($tokenResp['client_token']) || empty($tokenResp['state'])) {
+    logSignupEvent($pdo, 'digilocker_unavailable', 'Token: ' . ($tokenResp['msg'] ?? 'no reply'), $who);
+    initFail('The DigiLocker service is not responding right now. Please try again in a few minutes.');
 }
-
-$client_token = $tokenResp['client_token'];
-$state        = $tokenResp['state'];
 
 // ---- Step 2: Get DigiLocker URL ----
-$callback_url = $site_base . '/user/digilocker_invite_callback.php';
-
 $digiResp = meonPost("$base/digi_url", [
-    'client_token' => $client_token,
-    'redirect_url' => $callback_url,
+    'client_token' => $tokenResp['client_token'],
+    'redirect_url' => $site_base . '/user/digilocker_invite_callback.php',
     'company_name' => $company,
     'documents'    => 'aadhaar',
 ]);
 
-if (!$digiResp || ($digiResp['code'] ?? 0) !== 200 || !($digiResp['success'] ?? false)) {
-    echo json_encode(['success' => false, 'message' => $digiResp['msg'] ?? 'Failed to generate DigiLocker link. Please try again.']);
-    exit;
+if (($digiResp['code'] ?? 0) != 200 || empty($digiResp['success']) || empty($digiResp['url'])) {
+    logSignupEvent($pdo, 'digilocker_unavailable', 'Link: ' . ($digiResp['msg'] ?? 'no reply'), $who);
+    initFail('Could not open DigiLocker right now. Please try again in a few minutes.');
 }
 
 // Store in session — callback will use these to fetch data
-$_SESSION['digi_client_token'] = $client_token;
-$_SESSION['digi_state']        = $state;
+$_SESSION['digi_client_token'] = $tokenResp['client_token'];
+$_SESSION['digi_state']        = $tokenResp['state'];
 unset($_SESSION['digi_verified']); // clear stale data
 
-echo json_encode(['success' => true, 'url' => $digiResp['url']]);
+logSignupEvent($pdo, 'sent_to_digilocker', '', $who);
 
-function meonPost(string $url, array $data): ?array {
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_POST           => true,
-        CURLOPT_POSTFIELDS     => json_encode($data),
-        CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
-        CURLOPT_TIMEOUT        => 20,
-        CURLOPT_SSL_VERIFYPEER => false,
-    ]);
-    $raw = curl_exec($ch);
-    curl_close($ch);
-    return $raw ? json_decode($raw, true) : null;
-}
+echo json_encode(['success' => true, 'url' => $digiResp['url']]);

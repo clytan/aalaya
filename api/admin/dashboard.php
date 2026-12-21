@@ -4,6 +4,7 @@ session_start();
 
 require_once '../../includes/db.php';
 require_once '../../includes/payments.php';
+require_once '../../includes/user_serials.php';
 
 // Authentication Check
 if (empty($_SESSION['admin_id'])) { // admin only: members also carry is_logged_in
@@ -77,12 +78,12 @@ try {
     // 10. Recent Registrations (Last 10 users with payment info)
     $stmtRecentUsers = $pdo->query("
         SELECT
-            u.id, u.full_name, u.phone,
+            u.id, sn.serial_no, u.full_name, u.phone,
             u.created_at AS account_created,
             i.status AS payment_status,
             i.amount AS payment_amount,
             i.updated_at AS payment_date
-        FROM users u
+        FROM users u" . userSerialJoin() . "
         LEFT JOIN invoices i ON i.id = (
             SELECT id FROM invoices
             WHERE user_id = u.id

@@ -111,7 +111,7 @@ function updateRecentRegistrations(users) {
         const amount = u.payment_amount ? '₹' + parseFloat(u.payment_amount).toLocaleString('en-IN') : '—';
 
         return `<tr>
-            <td>#${u.id}</td>
+            <td data-order="${u.serial_no || u.id}"><div class="fw-bold">${u.serial_no || '–'}</div><div class="small text-muted" title="Permanent user ID">ID ${u.id}</div></td>
             <td><div style="font-weight:600;">${u.full_name || '—'}</div></td>
             <td><div class="small">${u.phone}</div></td>
             <td data-order="${u.account_created}">

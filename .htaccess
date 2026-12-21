@@ -4,8 +4,17 @@ Options -Indexes
 # Set the default index file
 DirectoryIndex index.php index.html
 
-# Force HTTPS
 RewriteEngine On
+
+# One host only: a sign-up or login started on www. loses its session when
+# DigiLocker or Cashfree returns to aalaya.info. (.well-known must keep
+# answering on www. directly, or Android app links stop verifying.)
+RewriteCond %{HTTP_HOST} ^www\.aalaya\.info$ [NC]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{REQUEST_URI} !^/\.well-known/
+RewriteRule ^ https://aalaya.info%{REQUEST_URI} [R=302,L]
+
+# Force HTTPS
 RewriteCond %{HTTPS} off
 RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
@@ -35,6 +44,9 @@ RewriteRule ^user/([A-Za-z0-9_-]+)/?$ user/$1.php [L,QSA,NC]
 # migrate_recalculate_commissions.php zeroes every user's points). Run them,
 # if ever needed, from the server shell: php path/to/script.php
 # migrate_payment_tracking.php stays reachable: it requires an admin login.
+# The digilocker*/auth_callback/validate_pan files are the old login flow, no
+# longer linked anywhere; it could sign a visitor into another member's account.
+# (The current flow is digilocker_invite_init / digilocker_invite_callback.)
 # ---------------------------------------------------------------------------
 <FilesMatch "(\.(ini|log|sql|md|bak)$|^error_log$)">
     <IfModule mod_authz_core.c>
@@ -46,7 +58,7 @@ RewriteRule ^user/([A-Za-z0-9_-]+)/?$ user/$1.php [L,QSA,NC]
     </IfModule>
 </FilesMatch>
 
-<FilesMatch "^(reset_db|create_test_users|add_sample_data|debug_[A-Za-z0-9_]*|dump_schema|list_tables|download_media|urquery|backfill_media|cleanup_media|fix_config_schema|setup_[A-Za-z0-9_]*|phone_login|migrate_(?!payment_tracking)[A-Za-z0-9_]*)\.php$">
+<FilesMatch "^(reset_db|create_test_users|add_sample_data|debug_[A-Za-z0-9_]*|dump_schema|list_tables|download_media|urquery|backfill_media|cleanup_media|fix_config_schema|setup_[A-Za-z0-9_]*|phone_login|digilocker|digilocker_init|digilocker_finalize|digilocker_callback|register_digilocker|auth_callback|validate_pan|migrate_(?!payment_tracking)[A-Za-z0-9_]*)\.php$">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>
@@ -55,3 +67,20 @@ RewriteRule ^user/([A-Za-z0-9_-]+)/?$ user/$1.php [L,QSA,NC]
         Deny from all
     </IfModule>
 </FilesMatch>
+
+# ---------------------------------------------------------------------------
+# No stale copies. Pages are never stored; images, CSS and JS may be kept but
+# must be re-checked with the server every time (a tiny 304 when unchanged).
+# ---------------------------------------------------------------------------
+<IfModule mod_expires.c>
+    ExpiresActive Off
+</IfModule>
+<IfModule mod_headers.c>
+    <FilesMatch "\.(html?|css|js|json|png|jpe?g|gif|webp|svg|ico|woff2?)$">
+        Header set Cache-Control "no-cache, must-revalidate"
+    </FilesMatch>
+    <FilesMatch "\.php$">
+        Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
+        Header set Pragma "no-cache"
+    </FilesMatch>
+</IfModule>

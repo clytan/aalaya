@@ -75,7 +75,7 @@ require_once 'includes/header.php';
         <table id="usersTable" class="table table-hover" style="width:100%;">
             <thead>
                 <tr>
-                    <th>ID</th>
+                    <th>No.</th>
                     <th>Name</th>
                     <th>Email / Phone</th>
                     <th>PAN / Aadhaar</th>
@@ -359,7 +359,7 @@ function renderUsers(data) {
         }
 
         // Referred by name
-        let referredByText = user.referred_by_name ? `${user.referred_by_name} (#${user.referred_by})` : 'Direct';
+        let referredByText = user.referred_by_name ? `${user.referred_by_name} (ID ${user.referred_by})` : 'Direct';
 
         // Dates come as "YYYY-MM-DD HH:MM:SS" (IST). Parsed by hand: Safari
         // returns Invalid Date for that format.
@@ -401,7 +401,7 @@ function renderUsers(data) {
 
         return `
         <tr>
-            <td class="fw-bold">#${user.id}</td>
+            <td data-order="${user.serial_no || user.id}"><div class="fw-bold">${user.serial_no || '–'}</div><div class="small text-muted" title="Permanent user ID">ID ${user.id}</div></td>
             <td>
                 <div class="fw-bold">${user.full_name}</div>
                 <div class="small text-muted">${user.referral_code}</div>

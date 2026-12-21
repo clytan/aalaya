@@ -13,6 +13,7 @@
 require_once '../../includes/session.php';
 require_once '../../includes/db.php';
 require_once '../../includes/payments.php';
+require_once '../../includes/user_serials.php';
 
 $action = $_GET['action'] ?? 'list';
 
@@ -49,7 +50,7 @@ function fetchPayments($pdo, $months, $fees, $feeIn, $userId = null)
     $userFilterInv = $userId ? ' AND v.user_id = ?' : '';
 
     $sql = "
-        SELECT 'fee' AS kind, i.id AS ref_id, i.user_id, u.full_name, u.phone, u.referral_code,
+        SELECT 'fee' AS kind, i.id AS ref_id, i.user_id, sn.serial_no, u.full_name, u.phone, u.referral_code,
                i.description AS type, i.amount, i.payment_method AS method,
                COALESCE(NULLIF(i.manual_utr_id, ''), i.payment_id) AS reference,
                u.created_at AS signed_up_at, i.created_at AS raised_at, i.paid_at,
@@ -63,11 +64,11 @@ function fetchPayments($pdo, $months, $fees, $feeIn, $userId = null)
                  WHERE a.invoice_id = i.id AND a.action = 'rejected') AS rejections,
                u.is_deleted
           FROM invoices i
-          JOIN users u ON u.id = i.user_id
+          JOIN users u ON u.id = i.user_id " . userSerialJoin() . "
          WHERE i.status = 'paid' AND i.paid_at IS NOT NULL
            AND i.description IN ($feeIn) $userFilterFee
         UNION ALL
-        SELECT 'investment', v.id, v.user_id, u.full_name, u.phone, u.referral_code,
+        SELECT 'investment', v.id, v.user_id, sn.serial_no, u.full_name, u.phone, u.referral_code,
                'Investment', v.amount, 'admin', NULL,
                u.created_at, v.created_at, v.created_at,
                TIMESTAMPDIFF(MONTH, v.created_at, NOW()), NULL,
@@ -75,8 +76,11 @@ function fetchPayments($pdo, $months, $fees, $feeIn, $userId = null)
                (SELECT full_name FROM admin_users WHERE id = v.admin_id),
                0, u.is_deleted
           FROM investments v
-          JOIN users u ON u.id = v.user_id
-         WHERE 1 = 1 $userFilterInv
+          JOIN users u ON u.id = v.user_id " . userSerialJoin() . "
+         WHERE v.amount > 0
+           AND NOT EXISTS (SELECT 1 FROM investments rv
+                            WHERE rv.user_id = v.user_id AND rv.amount < 0 AND rv.points_earned = -v.id)
+           $userFilterInv
          ORDER BY paid_at DESC";
 
     $params = $fees;
@@ -152,11 +156,11 @@ try {
         header('Content-Disposition: attachment; filename="aalaya-payments-' . date('Y-m-d') . '.csv"');
         $out = fopen('php://output', 'w');
         fwrite($out, "\xEF\xBB\xBF"); // so Excel reads UTF-8 names correctly
-        fputcsv($out, ['User ID', 'Name', 'Phone', 'Referral code', 'Type', 'Amount', 'Method', 'Reference',
+        fputcsv($out, ['User No.', 'User ID', 'Name', 'Phone', 'Referral code', 'Type', 'Amount', 'Method', 'Reference',
             'Signed up', 'Paid (join date)', 'Months old', 'Months left', 'Matures on', 'Status',
             'Value at maturity', 'Bonus credited on', 'Approved by', 'Rejections']);
         foreach ($rows as $r) {
-            fputcsv($out, [$r['user_id'], $r['full_name'], $r['phone'], $r['referral_code'], $r['type'],
+            fputcsv($out, [$r['serial_no'], $r['user_id'], $r['full_name'], $r['phone'], $r['referral_code'], $r['type'],
                 $r['amount'], $r['method'], $r['reference'], $r['signed_up_at'], $r['paid_at'],
                 $r['months_old'], $r['months_left'], $r['matures_on'], $r['maturity_status'],
                 $r['value_at_maturity'], $r['maturity_credited_at'], $r['approved_by'], $r['rejections']]);
@@ -166,12 +170,12 @@ try {
     } elseif ($action === 'user') {
         $userId = (int) ($_GET['user_id'] ?? 0);
         $stmt = $pdo->prepare(
-            "SELECT u.id, u.full_name, u.phone, u.email, u.referral_code, u.created_at AS signed_up_at,
+            "SELECT u.id, sn.serial_no, u.full_name, u.phone, u.email, u.referral_code, u.created_at AS signed_up_at,
                     u.total_points, u.total_shares, u.total_investment_amount, u.is_banned, u.is_deleted,
                     r.full_name AS referred_by_name, r.referral_code AS referred_by_code,
                     (SELECT MIN(i.paid_at) FROM invoices i
                       WHERE i.user_id = u.id AND i.status = 'paid' AND i.description IN ($feeIn)) AS joined_at
-               FROM users u LEFT JOIN users r ON r.id = u.referred_by
+               FROM users u LEFT JOIN users r ON r.id = u.referred_by " . userSerialJoin() . "
               WHERE u.id = ?"
         );
         $stmt->execute(array_merge($fees, [$userId]));

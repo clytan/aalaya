@@ -69,7 +69,7 @@ require_once 'includes/header.php';
         <table id="referralsTable" class="table table-hover" style="width:100%;">
             <thead>
                 <tr>
-                    <th>ID</th>
+                    <th>No.</th>
                     <th>User</th>
                     <th>Referral Code</th>
                     <th>Referred By</th>
@@ -261,7 +261,7 @@ function renderTable(data) {
 
         return `
         <tr>
-            <td class="fw-bold">#${u.id}</td>
+            <td data-order="${u.serial_no || u.id}"><div class="fw-bold">${u.serial_no || '–'}</div><div class="small text-muted" title="Permanent user ID">ID ${u.id}</div></td>
             <td>
                 <div class="fw-bold">${escHtml(u.full_name || '—')}</div>
                 <div class="small text-muted">${escHtml(u.phone || '')} ${u.email ? '· ' + escHtml(u.email) : ''}</div>
@@ -309,7 +309,7 @@ function openDetail(userId) {
         <table class="table table-sm table-hover mb-0">
             <thead>
                 <tr>
-                    <th>ID</th>
+                    <th>No.</th>
                     <th>Name</th>
                     <th>Phone</th>
                     <th>Referral Code</th>
@@ -322,7 +322,7 @@ function openDetail(userId) {
                     const d = new Date(u.created_at).toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'});
                     return `
                     <tr>
-                        <td>#${u.id}</td>
+                        <td data-order="${u.serial_no || u.id}"><div class="fw-bold">${u.serial_no || '–'}</div><div class="small text-muted" title="Permanent user ID">ID ${u.id}</div></td>
                         <td class="fw-semibold">${escHtml(u.full_name || '—')}</td>
                         <td class="small">${escHtml(u.phone || '—')}</td>
                         <td><code>${escHtml(u.referral_code || '—')}</code></td>

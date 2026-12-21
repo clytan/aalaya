@@ -20,8 +20,8 @@ if (isset($_GET['ref'])) {
     <!-- Icons -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
     <!-- Custom CSS -->
-    <link rel="stylesheet" href="css/user-style.css">
-    <link rel="stylesheet" href="../assets/css/toast.css">
+    <link rel="stylesheet" href="css/user-style.css?v=<?php echo @filemtime(__DIR__ . '/css/user-style.css'); ?>">
+    <link rel="stylesheet" href="../assets/css/toast.css?v=<?php echo @filemtime(__DIR__ . '/../assets/css/toast.css'); ?>">
     <link rel="manifest" href="../manifest.json">
     <!-- Favicon -->
     <link rel="icon" href="../favicon.ico" sizes="any">
@@ -113,7 +113,7 @@ if (isset($_GET['ref'])) {
         </div>
     </div>
 
-    <script src="../assets/js/toast.js"></script>
+    <script src="../assets/js/toast.js?v=<?php echo @filemtime(__DIR__ . '/../assets/js/toast.js'); ?>"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             document.querySelectorAll('[data-toggle-password]').forEach(button => {
@@ -128,6 +128,6 @@ if (isset($_GET['ref'])) {
             });
         });
     </script>
-    <script src="js/user-auth.js"></script>
+    <script src="js/user-auth.js?v=<?php echo @filemtime(__DIR__ . '/js/user-auth.js'); ?>"></script>
 </body>
 </html>

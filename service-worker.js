@@ -1,24 +1,11 @@
-const CACHE_NAME = 'aalaya-v1';
-const ASSETS_TO_CACHE = [
-  '/',
-  '/user/index.php',
-  '/user/css/user-style.css',
-  '/user/js/user-auth.js',
-  '/manifest.json'
-];
+// Aalaya no longer caches anything offline. Browsers that installed the old
+// caching worker fetch this file, which deletes its caches and removes itself.
+self.addEventListener('install', () => self.skipWaiting());
 
-self.addEventListener('install', (event) => {
+self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS_TO_CACHE);
-    })
-  );
-});
-
-self.addEventListener('fetch', (event) => {
-  event.respondWith(
-    caches.match(event.request).then((response) => {
-      return response || fetch(event.request);
-    })
+    caches.keys()
+      .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+      .then(() => self.registration.unregister())
   );
 });

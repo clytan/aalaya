@@ -136,5 +136,5 @@ require_once 'includes/header.php';
     </div>
 </div>
 
-<script src="js/admin-advertisements.js"></script>
+<script src="js/admin-advertisements.js?v=<?php echo @filemtime(__DIR__ . '/js/admin-advertisements.js'); ?>"></script>
 <?php require_once 'includes/footer.php'; ?>

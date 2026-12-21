@@ -5,7 +5,7 @@
  *  Step 1 – Click "Verify with DigiLocker" → Meon API → redirect → callback stores data in session
  *  Step 2 – Auto-filled identity (locked) + Phone/Email/Password → create account → payment
  */
-session_start();
+require_once '../includes/session.php';
 
 if (isset($_SESSION['user_id'])) {
     header("Location: dashboard.php");
@@ -14,31 +14,37 @@ if (isset($_SESSION['user_id'])) {
 
 require_once '../includes/db.php';
 require_once '../includes/invite_helper.php';
+require_once '../includes/signup.php';
+
+$pdo = getDB();
 
 // ---- Decode invite token ----
-$raw_token     = $_GET['ref'] ?? '';
-$referral_code = $raw_token ? decodeInviteToken($raw_token) : '';
-$referrer_name = '';
-$token_valid   = false;
+$raw_token     = is_string($_GET['ref'] ?? null) ? $_GET['ref'] : '';
+$referrer      = findInviteReferrer($pdo, $raw_token);
+$token_valid   = $referrer !== null;
+$referrer_name = $referrer['full_name'] ?? '';
 
-if ($referral_code) {
-    $pdo  = getDB();
-    $stmt = $pdo->prepare("SELECT full_name FROM users WHERE referral_code = ?");
-    $stmt->execute([$referral_code]);
-    $referrer = $stmt->fetch(PDO::FETCH_ASSOC);
-    if ($referrer) {
-        $referrer_name = $referrer['full_name'];
-        $token_valid   = true;
-    }
+// "Not you? Verify again"
+if (isset($_GET['restart'])) {
+    clearVerifiedIdentity($pdo);
+    header('Location: invite_register.php?ref=' . urlencode($raw_token));
+    exit;
 }
 
-// ---- DigiLocker verified data (set by callback) ----
-$digi_done     = isset($_GET['digi']) && $_GET['digi'] === 'done';
-$digi_verified = $_SESSION['digi_verified'] ?? null;
-$digi_error    = isset($_GET['digi_error']) ? urldecode($_GET['digi_error']) : '';
+// ---- DigiLocker verified data ----
+// Someone who verified earlier goes straight to Step 2 instead of being asked
+// for another OTP.
+$digi_verified = loadVerifiedIdentity($pdo);
+$digi_done     = $digi_verified !== null;
+
+$digi_errors = [
+    'session'     => 'We lost track of your verification while DigiLocker was open. Please verify once more, using the same browser until the end.',
+    'unavailable' => 'DigiLocker did not reply. Please try again in a few minutes.',
+    'incomplete'  => 'Your Aadhaar verification was not completed. Please try again, enter the OTP, and allow Aadhaar sharing when DigiLocker asks.',
+];
+$digi_error = $digi_errors[$_GET['digi_error'] ?? ''] ?? '';
 
 // ---- Registration fee ----
-$pdo     = getDB();
 $feeStmt = $pdo->query("SELECT config_value FROM system_config WHERE config_key = 'registration_fee'");
 $reg_fee = $feeStmt->fetchColumn();
 $reg_fee = ($reg_fee === false || floatval($reg_fee) <= 0) ? 1111 : floatval($reg_fee);
@@ -53,8 +59,8 @@ $digi_js = $digi_verified ? json_encode($digi_verified, JSON_HEX_TAG | JSON_HEX_
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Join Aalaya | Invited Registration</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
-    <link rel="stylesheet" href="css/user-style.css">
-    <link rel="stylesheet" href="../assets/css/toast.css">
+    <link rel="stylesheet" href="css/user-style.css?v=<?php echo @filemtime(__DIR__ . '/css/user-style.css'); ?>">
+    <link rel="stylesheet" href="../assets/css/toast.css?v=<?php echo @filemtime(__DIR__ . '/../assets/css/toast.css'); ?>">
     <link rel="manifest" href="../manifest.json">
     <style>
         .step-indicator { display:flex; align-items:center; gap:8px; margin-bottom:24px; }
@@ -149,31 +155,31 @@ $digi_js = $digi_verified ? json_encode($digi_verified, JSON_HEX_TAG | JSON_HEX_
 
         <!-- Step indicator -->
         <div class="step-indicator">
-            <div class="step-dot <?php echo ($digi_done && $digi_verified) ? 'done' : 'active'; ?>" id="dot1"></div>
-            <div class="step-dot <?php echo ($digi_done && $digi_verified) ? 'active' : ''; ?>"   id="dot2"></div>
+            <div class="step-dot <?php echo $digi_done ? 'done' : 'active'; ?>" id="dot1"></div>
+            <div class="step-dot <?php echo $digi_done ? 'active' : ''; ?>"   id="dot2"></div>
             <span id="stepLabel" style="font-size:0.8rem; color:rgba(255,255,255,0.5); margin-left:6px;">
-                <?php echo ($digi_done && $digi_verified) ? 'Step 2 of 2 — Create Account' : 'Step 1 of 2 — Identity Verification'; ?>
+                <?php echo $digi_done ? 'Step 2 of 2 — Create Account' : 'Step 1 of 2 — Identity Verification'; ?>
             </span>
         </div>
 
         <!-- ===== STEP 1: DigiLocker Verification ===== -->
-        <div id="step1" <?php echo ($digi_done && $digi_verified) ? 'style="display:none;"' : ''; ?>>
+        <div id="step1" <?php echo $digi_done ? 'style="display:none;"' : ''; ?>>
             <div class="auth-header">
                 <h1>Verify Your Identity</h1>
                 <p>Connect with DigiLocker to verify your Aadhaar securely.</p>
             </div>
 
-            <?php if ($digi_error && !in_array($digi_error, ['session', 'done'])): ?>
+            <?php if ($digi_error): ?>
             <div style="background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); border-radius:12px; padding:12px 16px; margin-bottom:16px; color:#ef4444; font-size:0.85rem;">
                 <i class="bi bi-exclamation-circle me-2"></i>
-                <?php echo htmlspecialchars($digi_error); ?> Please try again.
+                <?php echo htmlspecialchars($digi_error); ?>
             </div>
             <?php endif; ?>
 
             <div class="digi-info-box">
                 <div><i class="bi bi-check-circle-fill"></i>Your Aadhaar will be verified automatically via DigiLocker</div>
                 <div><i class="bi bi-check-circle-fill"></i>100% secure, government-backed verification</div>
-                <div><i class="bi bi-info-circle-fill"></i>Use the phone number linked to your Aadhaar for OTP</div>
+                <div><i class="bi bi-info-circle-fill"></i>The OTP goes to the mobile number linked to your Aadhaar. Keep that phone with you.</div>
             </div>
 
             <button type="button" id="digiBtn" class="digi-btn">
@@ -184,10 +190,24 @@ $digi_js = $digi_verified ? json_encode($digi_verified, JSON_HEX_TAG | JSON_HEX_
             <p style="text-align:center; font-size:0.75rem; color:rgba(255,255,255,0.3); margin-top:12px;">
                 You'll be redirected to DigiLocker and brought back automatically.
             </p>
+
+            <details class="digi-info-box" style="margin-top:18px; margin-bottom:0;" <?php echo $digi_error ? 'open' : ''; ?>>
+                <summary style="cursor:pointer; color:#fff; font-weight:600;">Not getting the OTP?</summary>
+                <ul style="margin:10px 0 0; padding-left:18px;">
+                    <li>The OTP is sent by DigiLocker / UIDAI, only to the mobile number linked to your Aadhaar, even if you use a different number now.</li>
+                    <li>Check which number is linked at
+                        <a href="https://myaadhaar.uidai.gov.in/" target="_blank" rel="noopener" style="color:#F969AA;">myaadhaar.uidai.gov.in</a>.
+                        If no number is linked, it can be added at an Aadhaar centre.</li>
+                    <li>Wait a few minutes before asking for another OTP. Repeated requests can be blocked for a while.</li>
+                    <li>Check the phone has signal and its SMS inbox is not full.</li>
+                </ul>
+                <p style="margin:10px 0 0;">Still stuck? Call us on
+                    <a href="tel:+919902766999" style="color:#F969AA; font-weight:600;">9902766999</a> and we will help you register.</p>
+            </details>
         </div>
 
         <!-- ===== STEP 2: Complete Registration ===== -->
-        <div id="step2" <?php echo ($digi_done && $digi_verified) ? '' : 'style="display:none;"'; ?>>
+        <div id="step2" <?php echo $digi_done ? '' : 'style="display:none;"'; ?>>
             <div class="auth-header">
                 <h1>Complete Registration</h1>
                 <p>Your Aadhaar is verified. Fill in your details below.</p>
@@ -197,6 +217,8 @@ $digi_js = $digi_verified ? json_encode($digi_verified, JSON_HEX_TAG | JSON_HEX_
             <div class="digi-verified-badge">
                 <i class="bi bi-patch-check-fill"></i> Aadhaar Verified via DigiLocker
             </div>
+            <a href="invite_register.php?ref=<?php echo urlencode($raw_token); ?>&amp;restart=1"
+               style="font-size:0.78rem; color:rgba(255,255,255,0.55); margin-left:10px;">Not you? Verify again</a>
 
             <form id="registerForm" autocomplete="off">
                 <input type="hidden" name="invite_token" value="<?php echo htmlspecialchars($raw_token); ?>">
@@ -261,8 +283,8 @@ $digi_js = $digi_verified ? json_encode($digi_verified, JSON_HEX_TAG | JSON_HEX_
                 <div class="mb-3">
                     <div class="input-wrapper">
                         <input type="tel" name="phone" class="form-input"
-                               placeholder="Phone Number (10 digits)" maxlength="10"
-                               pattern="[0-9]{10}" required>
+                               placeholder="Phone Number (10 digits)" maxlength="16" inputmode="tel" autocomplete="tel"
+                               required>
                         <i class="bi bi-phone"></i>
                     </div>
                     <p style="font-size:0.72rem; color:rgba(249,105,170,0.7); margin:4px 0 0 4px;">
@@ -319,7 +341,7 @@ $digi_js = $digi_verified ? json_encode($digi_verified, JSON_HEX_TAG | JSON_HEX_
                     </div>
                     <div style="background:rgba(234,179,8,0.07); border-top:1px solid rgba(234,179,8,0.15); padding:10px 18px; display:flex; align-items:center; gap:8px;">
                         <i class="bi bi-arrow-right-circle-fill" style="color:#facc15; font-size:0.95rem; flex-shrink:0;"></i>
-                        <p class="mb-0" style="font-size:0.78rem; color:rgba(255,255,255,0.6); line-height:1.4;">You will be redirected to the secure payment gateway after registration.</p>
+                        <p class="mb-0" style="font-size:0.78rem; color:rgba(255,255,255,0.6); line-height:1.4;">After registration you can pay by UPI or through the secure payment gateway.</p>
                     </div>
                 </div>
 
@@ -345,11 +367,11 @@ $digi_js = $digi_verified ? json_encode($digi_verified, JSON_HEX_TAG | JSON_HEX_
     </div>
 </div>
 
-<script src="../assets/js/toast.js"></script>
+<script src="../assets/js/toast.js?v=<?php echo @filemtime(__DIR__ . '/../assets/js/toast.js'); ?>"></script>
 <script>
 const RAW_TOKEN  = <?php echo json_encode($raw_token); ?>;
 const DIGI_DATA  = <?php echo $digi_js; ?>;
-const DIGI_DONE  = <?php echo ($digi_done && $digi_verified) ? 'true' : 'false'; ?>;
+const DIGI_DONE  = <?php echo $digi_done ? 'true' : 'false'; ?>;
 
 document.addEventListener('DOMContentLoaded', function () {
 
@@ -411,7 +433,8 @@ document.addEventListener('DOMContentLoaded', function () {
             box.style = 'background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);border-radius:12px;padding:12px 16px;margin-bottom:16px;color:#ef4444;font-size:0.85rem;';
             digiBtn.parentNode.insertBefore(box, digiBtn);
         }
-        box.innerHTML = '<i class="bi bi-exclamation-circle me-2"></i>' + msg;
+        box.innerHTML = '<i class="bi bi-exclamation-circle me-2"></i>';
+        box.append(msg);
     }
 
     // ---- STEP 2: Registration submit ----
@@ -440,6 +463,10 @@ document.addEventListener('DOMContentLoaded', function () {
                     regSuccess.style.display = 'block';
                     setTimeout(() => { window.location.href = data.redirect_url || 'dashboard.php'; }, 1200);
                 } else {
+                    if (data.verify_again) {
+                        window.location.href = 'invite_register.php?digi_error=session&ref=' + encodeURIComponent(RAW_TOKEN);
+                        return;
+                    }
                     regError.textContent = data.message;
                     regError.style.display = 'block';
                     regBtn.disabled = false;

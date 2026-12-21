@@ -1,6 +1,6 @@
 <?php
 header('Content-Type: application/json');
-session_start();
+require_once '../../includes/session.php';
 require_once '../../includes/db.php';
 require_once '../services/CashfreeService.php';
 
@@ -10,7 +10,7 @@ if (!isset($_SESSION['user_id'])) {
 }
 
 $pdo = getDB();
-$invoice_id = $_POST['invoice_id'] ?? 0;
+$invoice_id = (int) ($_POST['invoice_id'] ?? 0);
 $user_id = $_SESSION['user_id'];
 
 // Validate Invoice
@@ -27,19 +27,34 @@ if (!$invoice) {
 $stmt = $pdo->prepare("SELECT phone, full_name, email FROM users WHERE id = ?");
 $stmt->execute([$user_id]);
 $user = $stmt->fetch();
-$phone = $user['phone'] ?? '9999999999'; // Fallback if missing
+$phone = !empty($user['phone']) ? $user['phone'] : '9999999999'; // Fallback if missing
 
 // Generate Order
 $orderId = 'ORD_' . $invoice_id . '_' . time();
 $amount = floatval($invoice['amount']);
 
 // Use PROTOCOL detection or hardcode for dev
-$baseUrl = (isset($_SERVER['HTTPS']) ? "https" : "http") . "://" . $_SERVER['HTTP_HOST'] . dirname(dirname(dirname($_SERVER['PHP_SELF'])));
+$baseUrl = rtrim((isset($_SERVER['HTTPS']) ? "https" : "http") . "://" . $_SERVER['HTTP_HOST'] . dirname(dirname(dirname($_SERVER['PHP_SELF']))), '/');
 $returnUrl = $baseUrl . '/user/payment_callback.php?order_id={order_id}&invoice_id=' . $invoice_id;
 
-$email = $user['email'] ?? 'support@aalaya.info'; // Fallback if missing
+$email = !empty($user['email']) ? $user['email'] : 'support@aalaya.info'; // Fallback if missing
 
 $service = new CashfreeService();
+
+// If an earlier attempt was in fact paid (the browser closed before returning
+// here), confirm that order instead of charging the user a second time.
+$previousOrder = (string) ($invoice['payment_id'] ?? '');
+if (strpos($previousOrder, 'ORD_' . $invoice_id . '_') === 0) {
+    $previous = $service->getOrderStatus($previousOrder);
+    if (strtoupper($previous['order_status'] ?? '') === 'PAID') {
+        echo json_encode([
+            'success'      => true,
+            'payment_link' => $baseUrl . '/user/payment_callback.php?order_id=' . urlencode($previousOrder) . '&invoice_id=' . $invoice_id,
+        ]);
+        exit;
+    }
+}
+
 $result = $service->createOrder($orderId, $amount, 'CUST_' . $user_id, $phone, $email, $returnUrl);
 
 if (isset($result['payment_session_id'])) {
@@ -52,7 +67,8 @@ if (isset($result['payment_session_id'])) {
     // Fallback if older API used
     echo json_encode(['success' => true, 'payment_link' => $result['payment_link']]);
 } else {
-    // Debugging: Return full result to see validation errors or auth errors
-    echo json_encode(['success' => false, 'message' => $result['message'] ?? 'Failed to create order.', 'debug' => $result]);
+    // The gateway's own reason goes to the server log, not to the customer.
+    error_log("Cashfree order $orderId failed: " . json_encode($result));
+    echo json_encode(['success' => false, 'message' => 'Online payment is not available right now. Please try again, or pay by UPI using the QR code above.']);
 }
 ?>

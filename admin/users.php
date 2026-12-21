@@ -53,7 +53,7 @@ require_once 'includes/header.php';
         <table id="usersTable" class="table table-hover" style="width:100%;">
             <thead>
                 <tr>
-                    <th>ID</th>
+                    <th>No.</th>
                     <th>Name</th>
                     <th>Email</th>
                     <th>Phone</th>
@@ -119,5 +119,5 @@ require_once 'includes/header.php';
     </div>
 </div>
 
-<script src="js/admin-users.js"></script>
+<script src="js/admin-users.js?v=<?php echo @filemtime(__DIR__ . '/js/admin-users.js'); ?>"></script>
 <?php require_once 'includes/footer.php'; ?>

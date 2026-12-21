@@ -9,6 +9,7 @@ require_once '../../includes/db.php';
 require_once '../../includes/rewards.php';
 require_once '../../includes/user_lifecycle.php';
 require_once '../../includes/payments.php';
+require_once '../../includes/user_serials.php';
 
 if (empty($_SESSION['admin_id'])) { // admin only: members also carry is_logged_in
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
@@ -55,6 +56,7 @@ function handleGet($pdo) {
     // Base query with referrer info
     $sql = "SELECT 
                 u.id,
+                sn.serial_no,
                 u.full_name,
                 u.email,
                 u.phone,
@@ -73,6 +75,7 @@ function handleGet($pdo) {
                 i.admin_comment as payment_comment
             FROM users u
             LEFT JOIN users ref ON u.referred_by = ref.id
+            " . userSerialJoin() . "
             LEFT JOIN (
                 SELECT user_id, status, payment_method, admin_comment
                 FROM invoices 

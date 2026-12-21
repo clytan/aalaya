@@ -18,10 +18,10 @@
  *   address           - optional
  */
 header('Content-Type: application/json');
-session_start();
-
+require_once '../../includes/session.php';
 require_once '../../includes/db.php';
 require_once '../../includes/invite_helper.php';
+require_once '../../includes/signup.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
@@ -32,37 +32,15 @@ $pdo = getDB();
 
 try {
     // --- DigiLocker verified Aadhaar ---
-    // Primary: session. Fallback: DB (handles session loss during external DigiLocker redirect).
-    $digi = $_SESSION['digi_verified'] ?? null;
-
-    if (!$digi || empty($digi['aadhar_no'])) {
-        // Try DB fallback using the invite token
-        $invite_token_raw = trim($_POST['invite_token'] ?? '');
-        if ($invite_token_raw) {
-            $dbRow = $pdo->prepare(
-                "SELECT * FROM digi_pending_registrations
-                  WHERE invite_ref = ? AND expires_at > NOW()
-                  ORDER BY created_at DESC LIMIT 1"
-            );
-            $dbRow->execute([$invite_token_raw]);
-            $row = $dbRow->fetch(PDO::FETCH_ASSOC);
-            if ($row && !empty($row['aadhar_no'])) {
-                $digi = [
-                    'name'       => $row['name']       ?? '',
-                    'pan_number' => $row['pan_number']  ?? '',
-                    'aadhar_no'  => $row['aadhar_no'],
-                    'dob'        => $row['dob']         ?? '',
-                    'gender'     => $row['gender']      ?? '',
-                    'address'    => $row['address']     ?? '',
-                    'photo'      => $row['photo']       ?? '',
-                    'fathername' => $row['fathername']   ?? '',
-                ];
-            }
-        }
-    }
-
-    if (!$digi || empty($digi['aadhar_no'])) {
-        throw new Exception('Aadhaar verification not completed. Please verify with DigiLocker first.');
+    // Session first, then this browser's own saved copy (see includes/signup.php).
+    $digi = loadVerifiedIdentity($pdo);
+    if (!$digi) {
+        echo json_encode([
+            'success'       => false,
+            'verify_again'  => true,
+            'message'       => 'Your Aadhaar verification has expired. Please verify with DigiLocker again.',
+        ]);
+        exit;
     }
 
     $aadhaar = $digi['aadhar_no'];
@@ -75,7 +53,7 @@ try {
     $dob              = trim($_POST['dob']              ?? '') ?: trim($digi['dob'] ?? '');
     $gender           = trim($_POST['gender']           ?? '') ?: trim($digi['gender'] ?? '');
     $address          = trim($_POST['address']          ?? '') ?: trim($digi['address'] ?? '');
-    $phone            = trim($_POST['phone']            ?? '');
+    $phone            = normalizeIndianPhone($_POST['phone'] ?? '');
     $email            = trim($_POST['email']            ?? '');
     $password         = $_POST['password']              ?? '';
     $confirm_password = $_POST['confirm_password']      ?? '';
@@ -87,6 +65,11 @@ try {
 
     if (empty($full_name)) {
         throw new Exception('Full name is required.');
+    }
+
+    // Names are shown across the admin panel: letters, marks, spaces, . ' - only.
+    if (!preg_match("/^[\p{L}\p{M} .'\-]{2,100}$/u", $full_name)) {
+        throw new Exception('Please enter your name using letters only, as on your Aadhaar.');
     }
 
     if ($password !== $confirm_password) {
@@ -105,20 +88,11 @@ try {
         throw new Exception('Invalid email address.');
     }
 
-    // --- Decode invite token → referrer ---
-    $referral_code = decodeInviteToken($invite_token);
-    if (!$referral_code) {
+    // --- Invite token → referrer ---
+    $referrer = findInviteReferrer($pdo, $invite_token);
+    if (!$referrer) {
         throw new Exception('Invalid or expired invitation link.');
     }
-
-    $refStmt = $pdo->prepare("SELECT id FROM users WHERE referral_code = ?");
-    $refStmt->execute([$referral_code]);
-    $referrer = $refStmt->fetch(PDO::FETCH_ASSOC);
-
-    if (!$referrer) {
-        throw new Exception('Referrer account not found. The invitation link may be invalid.');
-    }
-
     $referrer_id = $referrer['id'];
 
     // --- PAN format validation (if provided) ---
@@ -127,23 +101,19 @@ try {
     }
 
     // --- Duplicate check ---
-    $dupSql = "SELECT id FROM users WHERE is_deleted = 0 AND (phone = ? OR email = ? OR aadhaar_number = ?";
-    $dupParams = [$phone, $email, $aadhaar];
-    if ($pan_number) {
-        $dupSql .= " OR pan_number = ?";
-        $dupParams[] = $pan_number;
-    }
-    $dupSql .= ")";
-
-    $dupStmt = $pdo->prepare($dupSql);
-    $dupStmt->execute($dupParams);
-    if ($dupStmt->fetch()) {
-        throw new Exception('An account with this phone, email, PAN, or Aadhaar already exists.');
+    $clash = findSignupClash($pdo, $phone, $email, $pan_number, $digi);
+    if ($clash) {
+        $labels = ['phone' => 'phone number', 'email' => 'email address', 'pan' => 'PAN', 'aadhaar' => 'Aadhaar'];
+        throw new Exception('An account with this ' . $labels[$clash] . ' already exists. If it is yours, please sign in to continue.');
     }
 
     // --- Create account ---
     $password_hash = password_hash($password, PASSWORD_DEFAULT);
     $new_ref_code  = strtoupper(substr(md5(uniqid($full_name . $phone, true)), 0, 8));
+
+    // Account and fee invoice together: an account without its invoice would
+    // skip the payment step altogether.
+    $pdo->beginTransaction();
 
     $sql = "INSERT INTO users
                 (full_name, email, phone, password, pan_number, aadhaar_number,
@@ -173,9 +143,17 @@ try {
 
     $invoice_id = $pdo->lastInsertId();
 
-    // --- Clear DigiLocker session data and DB pending record ---
-    unset($_SESSION['digi_verified'], $_SESSION['digi_invite_ref']);
-    $pdo->prepare("DELETE FROM digi_pending_registrations WHERE invite_ref = ?")->execute([$invite_token]);
+    $pdo->commit();
+
+    logSignupEvent($pdo, 'account_created', '', [
+        'referrer_id' => $referrer_id, 'user_id' => $user_id,
+        'full_name' => $full_name, 'phone' => $phone,
+    ]);
+
+    // --- Clear DigiLocker data and the pending record ---
+    clearVerifiedIdentity($pdo);
+    unset($_SESSION['digi_invite_ref']);
+    signupSetCookie(INVITE_COOKIE, '', time() - 3600);
 
     // --- Set login session ---
     $_SESSION['user_id']          = $user_id;
@@ -191,6 +169,22 @@ try {
         'redirect_url' => 'payment.php?invoice_id=' . intval($invoice_id),
     ]);
 
-} catch (Exception $e) {
-    echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+} catch (Throwable $e) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    $message = $e->getMessage();
+    if ($e instanceof PDOException || !($e instanceof Exception)) {
+        error_log('invite_register_submit: ' . $message);
+        // 23000 = unique key, i.e. the same person submitted twice at once.
+        $message = $e->getCode() === '23000'
+            ? 'This account already exists. Please sign in to continue.'
+            : 'Something went wrong while creating your account. Please try again.';
+    }
+    logSignupEvent($pdo, 'registration_error', $message, [
+        'referrer_id' => $referrer_id ?? null,
+        'full_name'   => $full_name ?? null,
+        'phone'       => $phone ?? null,
+    ]);
+    echo json_encode(['success' => false, 'message' => $message]);
 }

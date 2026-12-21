@@ -9,7 +9,7 @@ $title = ($type === 'terms') ? 'Terms & Conditions' : 'Privacy Policy';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo $title; ?> | Aalaya</title>
-    <link rel="stylesheet" href="css/landing.css">
+    <link rel="stylesheet" href="css/landing.css?v=<?php echo @filemtime(__DIR__ . '/css/landing.css'); ?>">
     <style>
         .legal-content {
             max-width: 800px;

@@ -12,8 +12,8 @@ if (isset($_SESSION['user_id'])) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Forgot Password | Aalaya</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
-    <link rel="stylesheet" href="css/user-style.css">
-    <link rel="stylesheet" href="../assets/css/toast.css">
+    <link rel="stylesheet" href="css/user-style.css?v=<?php echo @filemtime(__DIR__ . '/css/user-style.css'); ?>">
+    <link rel="stylesheet" href="../assets/css/toast.css?v=<?php echo @filemtime(__DIR__ . '/../assets/css/toast.css'); ?>">
 </head>
 <body>
     <div class="auth-container">
@@ -48,7 +48,7 @@ if (isset($_SESSION['user_id'])) {
         </div>
     </div>
 
-    <script src="../assets/js/toast.js"></script>
+    <script src="../assets/js/toast.js?v=<?php echo @filemtime(__DIR__ . '/../assets/js/toast.js'); ?>"></script>
     <script>
     document.getElementById('forgotPasswordForm').addEventListener('submit', async function(e) {
         e.preventDefault();
