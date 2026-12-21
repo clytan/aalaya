@@ -1,3 +1,4 @@
+<?php require_once __DIR__ . '/includes/business.php'; ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -57,7 +58,10 @@
         <h2>6. Limitation of liability</h2>
         <p>In no event shall Aalaya, nor any of its officers, directors and employees, be held liable for anything arising out of or in any way connected with your use of this Website whether such liability is under contract.  Aalaya, including its officers, directors and employees shall not be held liable for any indirect, consequential or special liability arising out of or in any way related to your use of this Website.</p>
 
-        <h2>7. Contact Us</h2>
+        <h2>7. Business Details</h2>
+        <p><?php echo businessLegalLine(); ?> Legal name: <strong><?php echo htmlspecialchars(BUSINESS_LEGAL_NAME); ?></strong>.</p>
+
+        <h2>8. Contact Us</h2>
         <p>If you have any questions about these Terms, please contact us at <a href="mailto:aalayaofficial@gmail.com">aalayaofficial@gmail.com</a> or +91.9902766999.</p>
 
         <a href="user/index.php" class="back-link">&larr; Back to Login</a>

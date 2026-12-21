@@ -1,3 +1,4 @@
+<?php require_once __DIR__ . '/includes/business.php'; ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -42,7 +43,10 @@
         <p>In exceptional circumstances, such as technical errors where you were charged multiple times for the same service, or if the service was not delivered as described due to a platform fault, we may issue a refund.</p>
         <p>To request a refund under these circumstances, please contact our support team within 7 days of the transaction.</p>
 
-        <h2>4. Contact Us</h2>
+        <h2>4. Business Details</h2>
+        <p><?php echo businessLegalLine(); ?> Legal name: <strong><?php echo htmlspecialchars(BUSINESS_LEGAL_NAME); ?></strong>.</p>
+
+        <h2>5. Contact Us</h2>
         <p>If you have any questions about our Refund Policy, please contact us:</p>
         <ul>
             <li>By email: aalayaofficial@gmail.com</li>

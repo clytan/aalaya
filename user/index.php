@@ -9,6 +9,7 @@ if (isset($_GET['ref'])) {
     $_SESSION['referrer_code'] = $_GET['ref'];
 }
 ?>
+<?php require_once __DIR__ . '/../includes/business.php'; ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -103,6 +104,7 @@ if (isset($_GET['ref'])) {
                 <a href="../terms_and_conditions.php" target="_blank">Terms & Conditions</a> | 
                 <a href="../refund_policy.php" target="_blank">Refund Policy</a>
             </p>
+            <p class="auth-footer" style="margin-top: 6px; font-size: 0.75rem;"><?php echo businessLegalLine(); ?></p>
             <?php if (FEATURE_FOUNDER_PAGE): ?>
             <p class="auth-footer" style="margin-top: 14px;">
                 <a href="../portfolio.php" style="color: #F969AA; font-weight: 600; text-decoration: none; font-size: 0.85rem;">

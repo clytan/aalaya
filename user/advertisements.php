@@ -5,6 +5,7 @@ $pdo = getDB();
 $ad_stmt = $pdo->query("SELECT * FROM advertisements ORDER BY created_at DESC");
 $ads = $ad_stmt->fetchAll();
 ?>
+<?php require_once __DIR__ . '/../includes/business.php'; ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -88,7 +89,7 @@ $ads = $ad_stmt->fetchAll();
 
     <footer class="landing-footer">
         <div class="footer-bottom">
-            <div>&copy; <?php echo date('Y'); ?> Aalaya. All rights reserved.</div>
+            <div>&copy; <?php echo date('Y'); ?> Aalaya. All rights reserved. <?php echo businessLegalLine(); ?></div>
             <div class="legal-links">
                 <a href="../privacy_policy.php" target="_blank">Privacy Policy</a>
                 <span class="dot-separator">•</span>

@@ -3,6 +3,7 @@ session_start();
 $type = $_GET['t'] ?? 'privacy';
 $title = ($type === 'terms') ? 'Terms & Conditions' : 'Privacy Policy';
 ?>
+<?php require_once __DIR__ . '/../includes/business.php'; ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -41,6 +42,8 @@ $title = ($type === 'terms') ? 'Terms & Conditions' : 'Privacy Policy';
         
         <p>This is a placeholder for the official <?php echo strtolower($title); ?> of Aalaya. As a user-centric platform, we prioritize your security and transparency in all property and advertisement transactions.</p>
         
+        <p><?php echo businessLegalLine(); ?></p>
+
         <h3>1. Information Collection</h3>
         <p>We collect information strictly through secure DigiLocker integrations and user-provided details to facilitate transparent real estate networking.</p>
 

@@ -23,6 +23,7 @@ $cashfree_mode = strtolower($config['cashfree']['payment_mode'] ?? ($config['cas
 // Cashfree SDK expects 'sandbox' or 'production'
 $sdk_mode = ($cashfree_mode === 'prod' || $cashfree_mode === 'production') ? 'production' : 'sandbox';
 ?>
+<?php require_once __DIR__ . '/../includes/business.php'; ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -150,6 +151,7 @@ $sdk_mode = ($cashfree_mode === 'prod' || $cashfree_mode === 'production') ? 'pr
         </div>
 
         <div id="errorMsg" class="text-danger mt-3 text-center" style="display:none;"></div>
+        <div class="text-center text-muted small mt-3"><?php echo businessLegalLine(); ?></div>
     </div>
 
     <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>

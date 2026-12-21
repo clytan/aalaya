@@ -8,6 +8,7 @@ $pdo = getDB();
 // but we just need binary check for the blocker)
 $show_payment_block = !empty($pending_registration_invoice);
 ?>
+<?php require_once __DIR__ . '/../includes/business.php'; ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -160,7 +161,7 @@ $show_payment_block = !empty($pending_registration_invoice);
     <!-- Simplified Professional Footer -->
     <footer class="landing-footer">
         <div class="footer-bottom">
-            <div>&copy; <?php echo date('Y'); ?> Aalaya. All rights reserved.</div>
+            <div>&copy; <?php echo date('Y'); ?> Aalaya. All rights reserved. <?php echo businessLegalLine(); ?></div>
             <div class="legal-links">
                 <a href="../privacy_policy.php" target="_blank">Privacy Policy</a>
                 <span class="dot-separator">•</span>

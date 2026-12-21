@@ -52,6 +52,7 @@ $reg_fee = ($reg_fee === false || floatval($reg_fee) <= 0) ? 1111 : floatval($re
 // JSON-encode DigiLocker data for JS
 $digi_js = $digi_verified ? json_encode($digi_verified, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT) : 'null';
 ?>
+<?php require_once __DIR__ . '/../includes/business.php'; ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -196,7 +197,7 @@ $digi_js = $digi_verified ? json_encode($digi_verified, JSON_HEX_TAG | JSON_HEX_
                 <ul style="margin:10px 0 0; padding-left:18px;">
                     <li>The OTP is sent by DigiLocker / UIDAI, only to the mobile number linked to your Aadhaar, even if you use a different number now.</li>
                     <li>Check which number is linked at
-                        <a href="https://myaadhaar.uidai.gov.in/" target="_blank" rel="noopener" style="color:#F969AA;">myaadhaar.uidai.gov.in</a>.
+                        <strong style="color:#F969AA;">myaadhaar.uidai.gov.in</strong>.
                         If no number is linked, it can be added at an Aadhaar centre.</li>
                     <li>Wait a few minutes before asking for another OTP. Repeated requests can be blocked for a while.</li>
                     <li>Check the phone has signal and its SMS inbox is not full.</li>
@@ -362,6 +363,7 @@ $digi_js = $digi_verified ? json_encode($digi_verified, JSON_HEX_TAG | JSON_HEX_
             <a href="../privacy_policy.php" target="_blank">Privacy Policy</a> |
             <a href="../terms_and_conditions.php" target="_blank">Terms &amp; Conditions</a>
         </p>
+        <p class="auth-footer" style="margin-top:6px; font-size:0.75rem;"><?php echo businessLegalLine(); ?></p>
 
         <?php endif; ?>
     </div>

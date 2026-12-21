@@ -5,6 +5,7 @@ $pdo = getDB();
 $prop_stmt = $pdo->query("SELECT * FROM properties WHERE status = 'available' ORDER BY created_at DESC");
 $properties = $prop_stmt->fetchAll();
 ?>
+<?php require_once __DIR__ . '/../includes/business.php'; ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -94,7 +95,7 @@ $properties = $prop_stmt->fetchAll();
 
     <footer class="landing-footer">
         <div class="footer-bottom">
-            <div>&copy; <?php echo date('Y'); ?> Aalaya. All rights reserved.</div>
+            <div>&copy; <?php echo date('Y'); ?> Aalaya. All rights reserved. <?php echo businessLegalLine(); ?></div>
             <div class="legal-links">
                 <a href="../privacy_policy.php" target="_blank">Privacy Policy</a>
                 <span class="dot-separator">•</span>

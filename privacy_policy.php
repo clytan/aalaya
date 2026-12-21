@@ -1,3 +1,4 @@
+<?php require_once __DIR__ . '/includes/business.php'; ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -54,7 +55,10 @@
         <h2>4. Data Security</h2>
         <p>We take reasonable measures to protect your personal information from unauthorized access, use, or disclosure. However, please be aware that no method of transmission over the internet, or method of electronic storage is 100% secure.</p>
 
-        <h2>5. Contact Us</h2>
+        <h2>5. Business Details</h2>
+        <p><?php echo businessLegalLine(); ?> Legal name: <strong><?php echo htmlspecialchars(BUSINESS_LEGAL_NAME); ?></strong>.</p>
+
+        <h2>6. Contact Us</h2>
         <p>If you have any questions or suggestions about our Privacy Policy, do not hesitate to contact us at <a href="mailto:aalayaofficial@gmail.com">aalayaofficial@gmail.com</a> or +91.9902766999.</p>
 
         <a href="user/index.php" class="back-link">&larr; Back to Login</a>
